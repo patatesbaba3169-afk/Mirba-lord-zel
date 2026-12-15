@@ -1,0 +1,2542 @@
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MİRBAÇLORD - 3D Orta Çağ Sandbox & Krallık Oyunu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold: #d4af37;
+      --gold-dark: #9c7c19;
+      --crimson: #8b0000;
+      --crimson-bright: #b91c1c;
+      --bg-dark: #120d0a;
+      --panel-bg: rgba(24, 18, 14, 0.94);
+      --border-ornate: #6b5228;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background-color: var(--bg-dark);
+      font-family: 'Inter', sans-serif; color: #f3ead8;
+    }
+    h1, h2, h3, .font-medieval { font-family: 'Cinzel', serif; }
+
+    /* Orta Çağ Arayüz Dokusu ve Çerçeveler */
+    .medieval-panel {
+      background: linear-gradient(145deg, rgba(32, 23, 17, 0.96), rgba(18, 13, 10, 0.98));
+      border: 2px solid var(--border-ornate);
+      box-shadow: 0 10px 35px rgba(0,0,0,0.85), inset 0 0 20px rgba(212, 175, 55, 0.08);
+      border-radius: 10px;
+    }
+    .medieval-btn {
+      background: linear-gradient(180deg, #3b2a1e 0%, #221710 100%);
+      border: 1px solid var(--gold-dark);
+      color: #f5e6c4;
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      transition: all 0.18s ease;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.12);
+      cursor: pointer;
+    }
+    .medieval-btn:hover:not(:disabled) {
+      background: linear-gradient(180deg, #543b29 0%, #302016 100%);
+      border-color: var(--gold);
+      color: #fff;
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px rgba(212, 175, 55, 0.25);
+    }
+    .medieval-btn:active:not(:disabled) { transform: translateY(1px); }
+    .medieval-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .medieval-btn-crimson {
+      background: linear-gradient(180deg, #8b0000 0%, #4d0000 100%);
+      border: 1px solid #d4af37;
+    }
+    .medieval-btn-crimson:hover:not(:disabled) {
+      background: linear-gradient(180deg, #b30000 0%, #660000 100%);
+    }
+
+    .medieval-btn-gold {
+      background: linear-gradient(180deg, #b88e28 0%, #7a5a12 100%);
+      border: 1px solid #ffe27a;
+      color: #140e08;
+    }
+    .medieval-btn-gold:hover:not(:disabled) {
+      background: linear-gradient(180deg, #d4a635 0%, #916c17 100%);
+      color: #000;
+    }
+
+    /* Kaydırma Çubuğu */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #16100c; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #6b5228; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #d4af37; }
+
+    #game-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+    }
+
+    /* Mobil Joystick */
+    #mobile-controls { touch-action: none; }
+    #joystick-zone {
+      width: 120px; height: 120px; border-radius: 50%;
+      background: rgba(20, 15, 11, 0.55);
+      border: 2px solid rgba(212, 175, 55, 0.5);
+      position: relative;
+    }
+    #joystick-knob {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: radial-gradient(circle, #d4af37, #7c5c16);
+      border: 2px solid #fff3c4;
+      position: absolute; top: 34px; left: 34px;
+      pointer-events: none;
+    }
+
+    .toast-anim {
+      animation: fadeSlide 0.3s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ana 3D Sahne Tuvali -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Bildirim Alanı (Toast Messages) -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+  <!-- 1. ANA MENÜ EKRANI -->
+  <div id="main-menu" class="fixed inset-0 z-40 flex flex-col justify-between p-6 md:p-12 bg-gradient-to-r from-black/85 via-black/45 to-transparent">
+    <div class="max-w-xl mt-4 md:mt-10">
+      <div class="inline-block px-3 py-1 mb-3 text-xs font-semibold tracking-widest uppercase border border-amber-500/50 rounded bg-amber-950/60 text-amber-300">
+        Mirbaçya Kıtası • Orta Çağ Sandbox RPG
+      </div>
+      <h1 class="text-5xl md:text-7xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 drop-shadow-[0_5px_15px_rgba(0,0,0,0.95)]">
+        MİRBAÇLORD
+      </h1>
+      <p class="mt-3 text-sm md:text-base text-stone-300 leading-relaxed max-w-md">
+        Sıfırdan başla, kılıcını kuşan, ordunu kur, kaleleri kuşat ve 8 büyük krallığın taht kavgaları arasında kendi imparatorluğunu ilan et.
+      </p>
+
+      <div class="mt-8 flex flex-col gap-3 w-full max-w-xs">
+        <button onclick="UI.openCharCreator()" class="medieval-btn medieval-btn-gold py-3.5 px-6 rounded-lg text-lg text-left flex items-center justify-between">
+          <span>⚔️ Yeni Oyun</span>
+          <span class="text-xs opacity-80">Destanını Yaz</span>
+        </button>
+        <button id="btn-continue" onclick="SaveSystem.loadGame()" class="medieval-btn py-3 px-6 rounded-lg text-base text-left flex items-center justify-between">
+          <span>📜 Oyuna Devam Et</span>
+          <span id="save-info-badge" class="text-xs text-amber-400">Kayıt Yok</span>
+        </button>
+        <button onclick="UI.toggleModal('settings-modal', true)" class="medieval-btn py-3 px-6 rounded-lg text-base text-left">
+          ⚙️ Ayarlar & Performans
+        </button>
+        <button onclick="UI.toggleModal('about-modal', true)" class="medieval-btn py-3 px-6 rounded-lg text-base text-left">
+          🏰 Oyun Rehberi & Hakkında
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-4 text-xs text-stone-400 border-t border-amber-900/40 pt-4">
+      <div>Sürüm 1.0 • Tam 3D Açık Dünya & Kuşatma Motoru</div>
+      <div class="flex items-center gap-3">
+        <button onclick="AudioEngine.toggleMusic()" id="menu-audio-btn" class="px-3 py-1.5 rounded bg-stone-900/90 border border-amber-700/50 text-amber-300 hover:bg-stone-800">
+          🔊 Savaş Müziği: Açık
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. KARAKTER OLUŞTURMA EKRANI -->
+  <div id="char-creator" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 md:p-6 overflow-y-auto">
+    <div class="medieval-panel w-full max-w-4xl p-5 md:p-8 max-h-[94vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-amber-800/60 pb-4 mb-5">
+        <div>
+          <h2 class="text-2xl md:text-3xl font-bold text-amber-400">Kahramanını Yarat</h2>
+          <p class="text-xs md:text-sm text-stone-400">Geçmişin ve ekipmanın Mirbaçya'daki ilk adımlarını belirleyecek.</p>
+        </div>
+        <button onclick="UI.backToMenu()" class="medieval-btn px-3 py-1.5 rounded text-sm">✕ Geri</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Sol Kolon: Kimlik & Görünüm -->
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs uppercase tracking-wider text-amber-300 mb-1">Karakter Adı</label>
+            <input id="cc-name" type="text" value="Alparslan" maxlength="22" class="w-full px-3 py-2 rounded bg-stone-900 border border-amber-700/70 text-amber-100 focus:outline-none focus:border-amber-400" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs uppercase tracking-wider text-amber-300 mb-1">Cinsiyet</label>
+              <select id="cc-gender" class="w-full px-3 py-2 rounded bg-stone-900 border border-amber-700/70 text-stone-200">
+                <option value="Erkek">Erkek Savaşçı</option>
+                <option value="Kadın">Kadın Savaşçı</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs uppercase tracking-wider text-amber-300 mb-1">Zırh / Pelerin Rengi</label>
+              <select id="cc-color" class="w-full px-3 py-2 rounded bg-stone-900 border border-amber-700/70 text-stone-200">
+                <option value="#8b0000">Kızıl Hanedan</option>
+                <option value="#1e3a8a">Kraliyet Mavisi</option>
+                <option value="#065f46">Zümrüt Ormanı</option>
+                <option value="#b45309">Altın Güneş</option>
+                <option value="#4c1d95">İmparatorluk Moru</option>
+                <option value="#27272a">Kara Çelik</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs uppercase tracking-wider text-amber-300 mb-1">Başlangıç Silah Uzmanlığı</label>
+            <div class="grid grid-cols-3 gap-2" id="cc-weapon-group">
+              <button type="button" data-val="sword" onclick="UI.selectCreatorOption('weapon', 'sword')" class="cc-opt-weapon medieval-btn medieval-btn-gold p-2.5 rounded text-xs text-center">
+                🛡️ Kılıç & Kalkan<br><span class="text-[10px] opacity-80">Dengeli Savunma</span>
+              </button>
+              <button type="button" data-val="axe" onclick="UI.selectCreatorOption('weapon', 'axe')" class="cc-opt-weapon medieval-btn p-2.5 rounded text-xs text-center">
+                🪓 Çift Elli Balta<br><span class="text-[10px] opacity-80">Yüksek Hasar</span>
+              </button>
+              <button type="button" data-val="bow" onclick="UI.selectCreatorOption('weapon', 'bow')" class="cc-opt-weapon medieval-btn p-2.5 rounded text-xs text-center">
+                🏹 Savaş Yayı<br><span class="text-[10px] opacity-80">Uzak Menzil</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-lg bg-stone-950/80 border border-amber-900/50">
+            <h4 class="text-xs font-bold uppercase text-amber-400 mb-2">Başlangıç Özeti</h4>
+            <div id="cc-summary" class="text-xs text-stone-300 space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- Sağ Kolon: Aile Geçmişi -->
+        <div class="space-y-2.5">
+          <label class="block text-xs uppercase tracking-wider text-amber-300 mb-1">Aile Geçmişi Seçin</label>
+          
+          <div onclick="UI.selectCreatorOption('origin', 'peasant')" data-val="peasant" class="cc-opt-origin cursor-pointer p-3 rounded-lg border border-amber-600 bg-amber-950/30 transition">
+            <div class="flex justify-between font-bold text-sm text-amber-300">
+              <span>🌾 Köylü Ailesi</span>
+              <span class="text-xs text-stone-400">350 Dinar • 6 Köylü</span>
+            </div>
+            <p class="text-xs text-stone-300 mt-1">Zorlu topraklarda büyüdün. Dayanıklılığın yüksek, halk seni sever.</p>
+          </div>
+
+          <div onclick="UI.selectCreatorOption('origin', 'merchant')" data-val="merchant" class="cc-opt-origin cursor-pointer p-3 rounded-lg border border-stone-700 bg-stone-900/60 hover:border-amber-700 transition">
+            <div class="flex justify-between font-bold text-sm text-amber-300">
+              <span>⚖️ Tüccar Kervanı</span>
+              <span class="text-xs text-stone-400">1200 Dinar • 5 Muhafız</span>
+            </div>
+            <p class="text-xs text-stone-300 mt-1">Ticaret yollarını ve pazarlık sanatını bilirsin. Zengin başlarsın.</p>
+          </div>
+
+          <div onclick="UI.selectCreatorOption('origin', 'soldier')" data-val="soldier" class="cc-opt-origin cursor-pointer p-3 rounded-lg border border-stone-700 bg-stone-900/60 hover:border-amber-700 transition">
+            <div class="flex justify-between font-bold text-sm text-amber-300">
+              <span>⚔️ Kıdemli Asker Ocağı</span>
+              <span class="text-xs text-stone-400">550 Dinar • 10 Piyade</span>
+            </div>
+            <p class="text-xs text-stone-300 mt-1">Kışlalarda eğitim aldın. Savaş becerilerin ve emir-komuta gücün yüksek.</p>
+          </div>
+
+          <div onclick="UI.selectCreatorOption('origin', 'noble')" data-val="noble" class="cc-opt-origin cursor-pointer p-3 rounded-lg border border-stone-700 bg-stone-900/60 hover:border-amber-700 transition">
+            <div class="flex justify-between font-bold text-sm text-amber-300">
+              <span>👑 Düşmüş Soylu Hanedan</span>
+              <span class="text-xs text-stone-400">900 Dinar • 8 Süvari/Piyade</span>
+            </div>
+            <p class="text-xs text-stone-300 mt-1">Yüksek Nam ve diplomasi yeteneği ile başlarsın. Savaş atı hediye edilir.</p>
+          </div>
+
+          <div onclick="UI.selectCreatorOption('origin', 'nomad')" data-val="nomad" class="cc-opt-origin cursor-pointer p-3 rounded-lg border border-stone-700 bg-stone-900/60 hover:border-amber-700 transition">
+            <div class="flex justify-between font-bold text-sm text-amber-300">
+              <span>🐎 Bozkır Göçebesi</span>
+              <span class="text-xs text-stone-400">500 Dinar • 8 Atlı Okçu</span>
+            </div>
+            <p class="text-xs text-stone-300 mt-1">At sırtında doğdun. Haritada hızlı hareket eder, okçulukta ustasındır.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-amber-800/60 flex justify-end gap-3">
+        <button onclick="Game.startNewCampaign()" class="medieval-btn medieval-btn-gold px-8 py-3 rounded-lg text-base font-bold">
+          🚩 Mirbaçya'ya Adım At
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. DÜNYA HARİTASI ÜST VE ALT HUD -->
+  <div id="world-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 md:p-4">
+    <!-- Üst Bilgi Çubuğu -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+      <div class="medieval-panel px-3 py-2 flex flex-wrap items-center gap-3 md:gap-5 text-xs md:text-sm">
+        <div class="flex items-center gap-1.5 font-bold text-amber-300">
+          <span id="hud-banner-dot" class="w-3.5 h-3.5 rounded-full inline-block border border-white"></span>
+          <span id="hud-player-name">Alparslan</span>
+        </div>
+        <div title="Dinar (Altın)">💰 <span id="hud-gold" class="font-bold text-amber-400">500</span></div>
+        <div title="Ordu Gücü">⚔️ <span id="hud-party" class="font-bold">10/35</span></div>
+        <div title="Erzak (Günlük Tüketim)">🍞 <span id="hud-food" class="font-bold text-emerald-400">25</span></div>
+        <div title="Ordu Morali"> morale: <span id="hud-morale" class="font-bold text-sky-300">75</span></div>
+        <div title="Klan Namı & Seviye">👑 Nam: <span id="hud-renown" class="font-bold text-purple-300">20</span></div>
+      </div>
+
+      <!-- Zaman, Hava Durumu ve Hız Kontrolü -->
+      <div class="medieval-panel px-3 py-2 flex items-center gap-2 text-xs">
+        <span id="hud-date" class="font-semibold text-amber-200">Gün 1 • Bahar</span>
+        <span id="hud-weather" class="px-2 py-0.5 rounded bg-stone-800 text-stone-300">☀️ Güneşli</span>
+        <div class="flex items-center gap-1 border-l border-stone-700 pl-2">
+          <button onclick="WorldMap.setTimeScale(0)" id="spd-0" class="px-2 py-1 rounded bg-stone-800 hover:bg-amber-900">⏸</button>
+          <button onclick="WorldMap.setTimeScale(1)" id="spd-1" class="px-2 py-1 rounded bg-amber-800 text-white">▶</button>
+          <button onclick="WorldMap.setTimeScale(2.5)" id="spd-2" class="px-2 py-1 rounded bg-stone-800 hover:bg-amber-900">⏩</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sağ Üst Mini Olay Akışı & Görev Kutusu -->
+    <div class="self-end pointer-events-auto flex flex-col gap-2 max-w-xs w-full">
+      <div class="medieval-panel p-2.5 text-xs">
+        <div class="flex justify-between items-center text-amber-400 font-bold mb-1">
+          <span>📜 Aktif Görev</span>
+          <span id="hud-kingdom-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-stone-800 text-stone-300">Bağımsız</span>
+        </div>
+        <div id="hud-quest-text" class="text-stone-300 leading-snug">Haydut gruplarını avlayarak nam kazan veya bir yerleşkeye girip ticaret yap.</div>
+      </div>
+
+      <div id="world-log" class="medieval-panel p-2 text-[11px] text-stone-300 max-h-28 overflow-y-auto space-y-1">
+        <div class="text-amber-300">• Mirbaçya kıtasına hoş geldin! Haritada tıklayarak hareket et.</div>
+      </div>
+    </div>
+
+    <!-- Alt Yönetim Çubuğu -->
+    <div class="flex flex-wrap items-center justify-center gap-2 pointer-events-auto pb-1">
+      <button onclick="UI.openManagementTab('character')" class="medieval-btn px-3.5 py-2.5 rounded-lg text-xs md:text-sm">🛡️ Karakter [K]</button>
+      <button onclick="UI.openManagementTab('army')" class="medieval-btn px-3.5 py-2.5 rounded-lg text-xs md:text-sm">⚔️ Ordu [P]</button>
+      <button onclick="UI.openManagementTab('inventory')" class="medieval-btn px-3.5 py-2.5 rounded-lg text-xs md:text-sm">🎒 Envanter [I]</button>
+      <button onclick="UI.openManagementTab('diplomacy')" class="medieval-btn px-3.5 py-2.5 rounded-lg text-xs md:text-sm">📜 Diplomasi</button>
+      <button onclick="UI.openManagementTab('kingdom')" class="medieval-btn medieval-btn-gold px-3.5 py-2.5 rounded-lg text-xs md:text-sm">👑 Krallık</button>
+      <button onclick="SaveSystem.saveGame()" class="medieval-btn px-3 py-2.5 rounded-lg text-xs md:text-sm">💾 Kaydet</button>
+      <button onclick="UI.backToMenu()" class="medieval-btn px-3 py-2.5 rounded-lg text-xs md:text-sm">🏠 Menü</button>
+    </div>
+  </div>
+
+  <!-- 4. YERLEŞKE & ETKİLEŞİM MODALI (Şehir / Kale / Köy / Düşman Karşılaşması) -->
+  <div id="encounter-modal" class="hidden fixed inset-0 z-30 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 md:p-6">
+    <div class="medieval-panel w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Başlık -->
+      <div id="enc-header" class="p-4 md:p-5 border-b border-amber-800/70 flex flex-wrap items-center justify-between gap-3 bg-stone-950/80">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="enc-faction-tag" class="px-2 py-0.5 text-xs font-bold rounded text-white bg-red-800">Krallık</span>
+            <h2 id="enc-title" class="text-xl md:text-2xl font-bold text-amber-300">Yerleşke Adı</h2>
+          </div>
+          <p id="enc-subtitle" class="text-xs text-stone-400 mt-1">Refah: Yüksek • Garnizon: 120 Asker</p>
+        </div>
+        <button onclick="WorldMap.leaveEncounter()" class="medieval-btn px-4 py-2 rounded text-sm">Ayrıl ✕</button>
+      </div>
+
+      <!-- İçerik Sekmeleri ve Gövde -->
+      <div id="enc-tabs" class="flex flex-wrap gap-1.5 px-4 pt-3 border-b border-stone-800 bg-stone-900/50"></div>
+      <div id="enc-body" class="p-4 md:p-6 overflow-y-auto flex-1 space-y-4 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- 5. YÖNETİM MODALI (Karakter / Ordu / Envanter / Diplomasi / Krallık) -->
+  <div id="management-modal" class="hidden fixed inset-0 z-30 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 md:p-6">
+    <div class="medieval-panel w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="p-4 border-b border-amber-800/70 flex items-center justify-between bg-stone-950/90">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="UI.openManagementTab('character')" id="tab-btn-character" class="mgmt-tab-btn medieval-btn px-3 py-1.5 rounded text-xs md:text-sm">🛡️ Karakter</button>
+          <button onclick="UI.openManagementTab('army')" id="tab-btn-army" class="mgmt-tab-btn medieval-btn px-3 py-1.5 rounded text-xs md:text-sm">⚔️ Ordu</button>
+          <button onclick="UI.openManagementTab('inventory')" id="tab-btn-inventory" class="mgmt-tab-btn medieval-btn px-3 py-1.5 rounded text-xs md:text-sm">🎒 Envanter</button>
+          <button onclick="UI.openManagementTab('diplomacy')" id="tab-btn-diplomacy" class="mgmt-tab-btn medieval-btn px-3 py-1.5 rounded text-xs md:text-sm">📜 Diplomasi</button>
+          <button onclick="UI.openManagementTab('kingdom')" id="tab-btn-kingdom" class="mgmt-tab-btn medieval-btn px-3 py-1.5 rounded text-xs md:text-sm">👑 Krallık</button>
+        </div>
+        <button onclick="UI.toggleModal('management-modal', false)" class="medieval-btn px-3 py-1.5 rounded text-sm">✕</button>
+      </div>
+      <div id="mgmt-body" class="p-4 md:p-6 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- 6. 3D GERÇEK ZAMANLI SAVAŞ VE KUŞATMA HUD -->
+  <div id="battle-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 md:p-5">
+    <!-- Üst Savaş Güç Dengesi & Emirler -->
+    <div class="flex flex-col items-center gap-2 pointer-events-auto">
+      <div class="medieval-panel px-4 py-2 flex items-center gap-4 text-xs md:text-sm">
+        <div class="text-sky-300 font-bold">Müttefik: <span id="bat-ally-count">0</span></div>
+        <div class="w-40 md:w-64 h-3 bg-stone-900 rounded-full overflow-hidden border border-amber-700/60 flex">
+          <div id="bat-balance-bar" class="bg-sky-500 h-full transition-all duration-300" style="width: 50%"></div>
+          <div class="bg-red-700 h-full flex-1"></div>
+        </div>
+        <div class="text-red-400 font-bold">Düşman: <span id="bat-enemy-count">0</span></div>
+      </div>
+
+      <!-- Taktiksel Ordu Emirleri -->
+      <div class="flex flex-wrap justify-center gap-1.5">
+        <button onclick="BattleEngine.issueOrder('charge')" id="ord-charge" class="medieval-btn medieval-btn-gold px-2.5 py-1.5 rounded text-xs">[1] Hücum Et</button>
+        <button onclick="BattleEngine.issueOrder('follow')" id="ord-follow" class="medieval-btn px-2.5 py-1.5 rounded text-xs">[2] Takip Et</button>
+        <button onclick="BattleEngine.issueOrder('hold')" id="ord-hold" class="medieval-btn px-2.5 py-1.5 rounded text-xs">[3] Kalkan Duvarı</button>
+        <button onclick="BattleEngine.issueOrder('skirmish')" id="ord-skirmish" class="medieval-btn px-2.5 py-1.5 rounded text-xs">[4] Okçu Ateşi</button>
+        <button onclick="BattleEngine.retreatBattle()" class="medieval-btn medieval-btn-crimson px-2.5 py-1.5 rounded text-xs">[5] Geri Çekil</button>
+      </div>
+    </div>
+
+    <!-- Orta Nişangah (Yay veya Saldırı Yönü) -->
+    <div id="battle-crosshair" class="self-center flex flex-col items-center justify-center opacity-80">
+      <div class="w-5 h-5 rounded-full border-2 border-amber-300/80 flex items-center justify-center">
+        <div class="w-1 h-1 bg-amber-300 rounded-full"></div>
+      </div>
+      <span id="bat-order-label" class="mt-1 text-[10px] uppercase tracking-wider bg-black/60 px-2 py-0.5 rounded text-amber-300">Emir: Hücum</span>
+    </div>
+
+    <!-- Alt Oyuncu Canı, Silah & Mobil Kontroller -->
+    <div class="flex items-end justify-between w-full">
+      <!-- Mobil Joystick -->
+      <div id="mobile-controls" class="md:hidden pointer-events-auto">
+        <div id="joystick-zone">
+          <div id="joystick-knob"></div>
+        </div>
+      </div>
+
+      <!-- Oyuncu Can ve Dayanıklılık Barı -->
+      <div class="medieval-panel p-3 pointer-events-auto mx-auto md:mx-0 min-w-[220px]">
+        <div class="flex justify-between text-xs mb-1">
+          <span class="font-bold text-amber-300" id="bat-weapon-name">Kılıç & Kalkan</span>
+          <span id="bat-mount-status" class="text-emerald-400">🐎 At Üstünde</span>
+        </div>
+        <div class="w-full h-3 bg-stone-900 rounded overflow-hidden border border-stone-700 mb-1.5">
+          <div id="bat-hp-bar" class="bg-gradient-to-r from-red-700 to-red-500 h-full transition-all" style="width: 100%"></div>
+        </div>
+        <div class="flex justify-between text-[11px] text-stone-400">
+          <span>Can: <strong id="bat-hp-text" class="text-white">100/100</strong></span>
+          <span>Leş: <strong id="bat-kills" class="text-amber-400">0</strong></span>
+        </div>
+        <div class="hidden md:block text-[10px] text-stone-400 mt-1.5 border-t border-stone-800 pt-1">
+          WASD: Hareket • Sol Tık: Saldır • Sağ Tık: Blok • Q: Silah Değiştir • R: Ata Bin/İn
+        </div>
+      </div>
+
+      <!-- Mobil Aksiyon Butonları -->
+      <div class="md:hidden flex flex-col gap-2 pointer-events-auto">
+        <button ontouchstart="BattleEngine.playerAttack()" onclick="BattleEngine.playerAttack()" class="w-14 h-14 rounded-full bg-red-800/90 border-2 border-amber-400 text-xl shadow-lg">⚔️</button>
+        <div class="flex gap-2">
+          <button ontouchstart="BattleEngine.setBlock(true)" ontouchend="BattleEngine.setBlock(false)" class="w-11 h-11 rounded-full bg-stone-800/90 border border-amber-400 text-base">🛡️</button>
+          <button onclick="BattleEngine.switchWeapon()" class="w-11 h-11 rounded-full bg-stone-800/90 border border-amber-400 text-base">🏹</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. SAVAŞ SONU RAPORU MODALI -->
+  <div id="postbattle-modal" class="hidden fixed inset-0 z-40 bg-black/85 flex items-center justify-center p-4">
+    <div class="medieval-panel w-full max-w-lg p-6 text-center space-y-4">
+      <h2 id="pb-title" class="text-3xl font-black text-amber-400">ZAFER!</h2>
+      <p id="pb-desc" class="text-sm text-stone-300">Düşman ordusu bozguna uğratıldı.</p>
+      <div id="pb-stats" class="bg-stone-950/80 border border-amber-900/50 rounded-lg p-4 text-xs text-left space-y-2"></div>
+      <button onclick="BattleEngine.finishBattle()" class="medieval-btn medieval-btn-gold w-full py-3 rounded-lg text-base">
+        Haritaya Dön & Ganimeti Al
+      </button>
+    </div>
+  </div>
+
+  <!-- 8. AYARLAR MODALI -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="medieval-panel w-full max-w-md p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-amber-800/60 pb-3">
+        <h3 class="text-xl font-bold text-amber-400">⚙️ Oyun Ayarları</h3>
+        <button onclick="UI.toggleModal('settings-modal', false)" class="medieval-btn px-2.5 py-1 rounded text-xs">✕</button>
+      </div>
+      <div>
+        <label class="block text-xs text-amber-300 mb-1">Maksimum Muharebe Asker Sayısı (Performans)</label>
+        <select id="set-battlesize" onchange="GameSettings.battleSize = parseInt(this.value)" class="w-full p-2 rounded bg-stone-900 border border-amber-700 text-sm">
+          <option value="60">Düşük (60 Asker - Mobil Uyumlu)</option>
+          <option value="120" selected>Orta (120 Asker - Dengeli)</option>
+          <option value="220">Yüksek (220 Asker - Destansı)</option>
+          <option value="320">Ultra (320 Asker - Dev Meydan Savaşı)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-amber-300 mb-1">Ses Efektleri & Atmosfer</label>
+        <button onclick="AudioEngine.toggleMusic()" class="medieval-btn w-full py-2 rounded text-sm">🔊 Ses / Müzik Aç-Kapat</button>
+      </div>
+      <button onclick="UI.toggleModal('settings-modal', false)" class="medieval-btn medieval-btn-gold w-full py-2.5 rounded">Kaydet ve Kapat</button>
+    </div>
+  </div>
+
+  <!-- 9. HAKKINDA MODALI -->
+  <div id="about-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="medieval-panel w-full max-w-lg p-6 space-y-3 text-sm text-stone-300">
+      <div class="flex justify-between items-center border-b border-amber-800/60 pb-3">
+        <h3 class="text-xl font-bold text-amber-400">🏰 MİRBAÇLORD Rehberi</h3>
+        <button onclick="UI.toggleModal('about-modal', false)" class="medieval-btn px-2.5 py-1 rounded text-xs">✕</button>
+      </div>
+      <p><strong>Açık Dünya:</strong> Mirbaçya kıtasında 8 farklı krallık, 24 şehir/kale/köy ve dinamik AI orduları gerçek zamanlı yaşar. Haritada herhangi bir yere tıklayarak ilerleyebilirsiniz.</p>
+      <p><strong>Ekonomi & Ordu:</strong> Köylerden acemi asker toplayın, şehir pazarlarında ucuza tahıl/kadife alıp pahalı şehirlere satın. Handa yoldaş kiralayın.</p>
+      <p><strong>3D Savaşlar & Kuşatmalar:</strong> Düşman lordlarına veya kalelere saldırdığınızda 3D savaş alanına geçersiniz. Kendi savaşçınızı kontrol ederken 1-5 tuşlarıyla ordunuza taktik emirler verin.</p>
+      <p><strong>Krallık Kurma:</strong> Namınız 60'a ulaştığında <em>Krallık</em> sekmesinden kendi devletinizi kurup kaleleri fethedebilirsiniz!</p>
+      <button onclick="UI.toggleModal('about-modal', false)" class="medieval-btn medieval-btn-gold w-full py-2 rounded mt-2">Anlaşıldı</button>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================================
+       1. PROSEDÜREL SES MOTORU (WEB AUDIO API)
+       ============================================================================ */
+    const AudioEngine = {
+      ctx: null,
+      enabled: true,
+      musicInterval: null,
+
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      },
+
+      playTone(freq, type, duration, vol = 0.15, slideFreq = null) {
+        if (!this.enabled) return;
+        this.init();
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        if (slideFreq) osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+      },
+
+      playSwordClash() {
+        this.playTone(900 + Math.random()*400, 'sawtooth', 0.16, 0.12, 220);
+        this.playTone(1400, 'triangle', 0.12, 0.08, 400);
+      },
+
+      playBowShoot() {
+        this.playTone(420, 'triangle', 0.18, 0.15, 140);
+      },
+
+      playWarHorn() {
+        this.playTone(110, 'sawtooth', 1.2, 0.18, 130.8);
+        setTimeout(() => this.playTone(130.8, 'sawtooth', 1.4, 0.16, 146.8), 250);
+      },
+
+      playClick() {
+        this.playTone(520, 'sine', 0.07, 0.08, 300);
+      },
+
+      toggleMusic() {
+        this.enabled = !this.enabled;
+        const btn = document.getElementById('menu-audio-btn');
+        if (btn) btn.innerText = this.enabled ? '🔊 Savaş Müziği: Açık' : '🔇 Savaş Müziği: Kapalı';
+        UI.toast(this.enabled ? 'Sesler açıldı.' : 'Sesler kapatıldı.');
+      }
+    };
+
+    /* ============================================================================
+       2. VERİ TABANI: 8 KRALLIK, ASKER AĞACI, TİCARET MALLARI VE YOLDAŞLAR
+       ============================================================================ */
+    const GameSettings = {
+      battleSize: 120
+    };
+
+    const KINGDOMS_DATA = [
+      { id: 'vlandia', name: 'Vlandiya İmparatorluğu', ruler: 'Kral Derthert', color: '#b91c1c', hex: 0xb91c1c, culture: 'Ağır Süvari', bonus: 'Süvari +15% Hasar' },
+      { id: 'sturgia', name: 'Sturgia Prensliği', ruler: 'Büyük Prens Raganvad', color: '#0284c7', hex: 0x0284c7, culture: 'Kalkan Duvarı', bonus: 'Piyade Zırh +15%' },
+      { id: 'aserai', name: 'Aserai Sultanlığı', ruler: 'Sultan Unqid', color: '#d97706', hex: 0xd97706, culture: 'Çöl Savaşçıları', bonus: 'Kervan Geliri +20%' },
+      { id: 'khuzait', name: 'Khuzaite Hanlığı', ruler: 'Monchug Han', color: '#15803d', hex: 0x15803d, culture: 'Atlı Okçular', bonus: 'Harita Hızı +15%' },
+      { id: 'battania', name: 'Battania Krallığı', ruler: 'Yüksek Kral Caladog', color: '#047857', hex: 0x047857, culture: 'Orman Okçuları', bonus: 'Okçu Menzil/Hasar +15%' },
+      { id: 'north_emp', name: 'Kuzey Mirbaç İmparatorluğu', ruler: 'Senatör Lucon', color: '#7e22ce', hex: 0x7e22ce, culture: 'Lejyonerler', bonus: 'Garnizon Disiplini +15%' },
+      { id: 'south_emp', name: 'Güney Mirbaç İmparatorluğu', ruler: 'İmparatoriçe Rhagaea', color: '#9f1239', hex: 0x9f1239, culture: 'Arbaletçiler', bonus: 'Diplomasi & Nam +15%' },
+      { id: 'west_emp', name: 'Batı Mirbaç İmparatorluğu', ruler: 'Komutan Garios', color: '#c2410c', hex: 0xc2410c, culture: 'Mızrakçılar', bonus: 'Kuşatma Gücü +15%' }
+    ];
+
+    const TROOP_TYPES = {
+      recruit:   { id: 'recruit',   name: 'Acemi Köylü',     tier: 1, hp: 65,  atk: 10, def: 4,  speed: 6.2, ranged: false, mounted: false, cost: 20,  wage: 2,  next: 'infantry' },
+      infantry:  { id: 'infantry',  name: 'Kalkanlı Piyade', tier: 2, hp: 105, atk: 16, def: 12, speed: 6.0, ranged: false, mounted: false, cost: 60,  wage: 5,  next: 'heavy_inf' },
+      heavy_inf: { id: 'heavy_inf', name: 'Kıdemli Lejyoner',tier: 3, hp: 145, atk: 24, def: 20, speed: 5.8, ranged: false, mounted: false, cost: 130, wage: 9,  next: null },
+      archer:    { id: 'archer',    name: 'Usta Okçu',       tier: 2, hp: 80,  atk: 19, def: 6,  speed: 6.4, ranged: true,  mounted: false, cost: 75,  wage: 6,  next: 'sharpshooter' },
+      sharpshooter:{ id: 'sharpshooter', name: 'Seçkin Nişancı', tier: 3, hp: 100, atk: 28, def: 10, speed: 6.4, ranged: true, mounted: false, cost: 150, wage: 10, next: null },
+      cavalry:   { id: 'cavalry',   name: 'Ağır Süvari',     tier: 3, hp: 165, atk: 27, def: 18, speed: 9.8, ranged: false, mounted: true,  cost: 180, wage: 14, next: null },
+      horse_arc: { id: 'horse_arc', name: 'Atlı Okçu',       tier: 3, hp: 125, atk: 21, def: 11, speed: 10.2,ranged: true,  mounted: true,  cost: 165, wage: 12, next: null }
+    };
+
+    const TRADE_GOODS = [
+      { id: 'grain',  name: '🌾 Buğday & Ekmek', basePrice: 18, isFood: true, foodVal: 4 },
+      { id: 'meat',   name: '🍖 Kurutulmuş Et',  basePrice: 35, isFood: true, foodVal: 6 },
+      { id: 'iron',   name: '⚒️ Ham Demir',      basePrice: 65, isFood: false },
+      { id: 'leather',name: '🦌 İşlenmiş Deri',  basePrice: 50, isFood: false },
+      { id: 'velvet', name: '👘 İpek & Kadife',  basePrice: 140, isFood: false },
+      { id: 'spice',  name: '🌶️ Doğu Baharatı',  basePrice: 120, isFood: false },
+      { id: 'horse',  name: '🐎 Savaş Atı',      basePrice: 190, isFood: false }
+    ];
+
+    const COMPANIONS_POOL = [
+      { id: 'comp_1', name: 'Demir Yumruk Borcha', role: 'İzci & Süvari Komutanı', cost: 450, bonusText: 'Harita Hızı +10%, Saldırı +5', hired: false },
+      { id: 'comp_2', name: 'Şifacı Ymira', role: 'Ordu Cerrahı', cost: 400, bonusText: 'Savaş Sonrası Kayıp İyileşme +25%', hired: false },
+      { id: 'comp_3', name: 'Tüccar Marnid', role: 'Kervan Ustası', cost: 500, bonusText: 'Ticaret Karı +15%, Günlük +35 Dinar', hired: false },
+      { id: 'comp_4', name: 'Kuşatmacı Artimenner', role: 'Baş Mühendis', cost: 600, bonusText: 'Kale Kuşatma Hızı +30%', hired: false }
+    ];
+
+    /* ============================================================================
+       3. OYUN DURUMU (STATE) VE KAYIT SİSTEMİ
+       ============================================================================ */
+    let GameState = null;
+
+    function createInitialState(charData) {
+      const originConfigs = {
+        peasant:  { gold: 350,  renown: 15, troops: { recruit: 6 }, skills: { melee: 35, archery: 25, tactics: 20, trade: 20, leadership: 25 } },
+        merchant: { gold: 1200, renown: 25, troops: { infantry: 3, archer: 2 }, skills: { melee: 25, archery: 20, tactics: 25, trade: 55, leadership: 35 } },
+        soldier:  { gold: 550,  renown: 30, troops: { infantry: 6, archer: 4 }, skills: { melee: 55, archery: 40, tactics: 45, trade: 15, leadership: 40 } },
+        noble:    { gold: 900,  renown: 50, troops: { infantry: 4, cavalry: 3, archer: 2 }, skills: { melee: 45, archery: 30, tactics: 45, trade: 35, leadership: 55 } },
+        nomad:    { gold: 500,  renown: 30, troops: { horse_arc: 5, cavalry: 2 }, skills: { melee: 35, archery: 60, tactics: 40, trade: 20, leadership: 35 } }
+      };
+      const cfg = originConfigs[charData.origin];
+
+      // 8 Krallık Kurulumu ve Diplomasi Matrisi
+      const kingdoms = KINGDOMS_DATA.map(k => ({
+        ...k,
+        wars: [],
+        treasury: 15000
+      }));
+      // Başlangıç savaşları oluştur
+      kingdoms[0].wars.push('battania', 'north_emp');
+      kingdoms[4].wars.push('vlandia');
+      kingdoms[5].wars.push('vlandia', 'khuzait');
+      kingdoms[3].wars.push('khuzait' === 'khuzait' ? 'north_emp' : '');
+      kingdoms[1].wars.push('khuzait');
+      kingdoms[3].wars.push('sturgia');
+      kingdoms[2].wars.push('south_emp');
+      kingdoms[6].wars.push('aserai', 'west_emp');
+      kingdoms[7].wars.push('south_emp');
+
+      // 24 Yerleşke (Şehir, Kale, Köy) Oluştur
+      const settlements = [];
+      const settlementNames = [
+        { name: 'Pravend Şehri', type: 'city', k: 'vlandia', x: -130, z: -40 },
+        { name: 'Ocs Hall Kalesi', type: 'castle', k: 'vlandia', x: -105, z: 15 },
+        { name: 'Caleus Köyü', type: 'village', k: 'vlandia', x: -145, z: -5 },
+        { name: 'Balgard Şehri', type: 'city', k: 'sturgia', x: -35, z: -145 },
+        { name: 'Revyl Kalesi', type: 'castle', k: 'sturgia', x: -85, z: -130 },
+        { name: 'Mazhadan Köyü', type: 'village', k: 'sturgia', x: -10, z: -120 },
+        { name: 'Marunath Şehri', type: 'city', k: 'battania', x: -55, z: -35 },
+        { name: 'Pendrac Kalesi', type: 'castle', k: 'battania', x: -35, z: -65 },
+        { name: 'Flintolg Köyü', type: 'village', k: 'battania', x: -70, z: -15 },
+        { name: 'Epicrotea Şehri', type: 'city', k: 'north_emp', x: 25, z: -75 },
+        { name: 'Argoron Kalesi', type: 'castle', k: 'north_emp', x: 55, z: -50 },
+        { name: 'Syronea Köyü', type: 'village', k: 'north_emp', x: 10, z: -45 },
+        { name: 'Makeb Şehri', type: 'city', k: 'khuzait', x: 135, z: -85 },
+        { name: 'Baltakhand Kalesi', type: 'castle', k: 'khuzait', x: 115, z: -30 },
+        { name: 'Epinosa Köyü', type: 'village', k: 'khuzait', x: 145, z: -55 },
+        { name: 'Lycaron Şehri', type: 'city', k: 'south_emp', x: 50, z: 45 },
+        { name: 'Onira Kalesi', type: 'castle', k: 'south_emp', x: 85, z: 25 },
+        { name: 'Lavenia Köyü', type: 'village', k: 'south_emp', x: 35, z: 75 },
+        { name: 'Zeonica Şehri', type: 'city', k: 'west_emp', x: -45, z: 55 },
+        { name: 'Ortysia Kalesi', type: 'castle', k: 'west_emp', x: -85, z: 75 },
+        { name: 'Poros Köyü', type: 'village', k: 'west_emp', x: -25, z: 30 },
+        { name: 'Quyaz Sultan Şehri', type: 'city', k: 'aserai', x: -20, z: 145 },
+        { name: 'Hubyar Kalesi', type: 'castle', k: 'aserai', x: 55, z: 135 },
+        { name: 'Shibal Köyü', type: 'village', k: 'aserai', x: 15, z: 120 }
+      ];
+
+      settlementNames.forEach((s, idx) => {
+        const market = {};
+        TRADE_GOODS.forEach(g => {
+          // Bölgeye göre dinamik fiyat çarpanı
+          let mult = 0.75 + Math.random() * 0.55;
+          if (s.k === 'aserai' && g.id === 'spice') mult = 0.55;
+          if (s.k === 'sturgia' && g.id === 'velvet') mult = 1.45;
+          if (s.k === 'khuzait' && g.id === 'horse') mult = 0.65;
+          if (s.type === 'village' && g.id === 'grain') mult = 0.6;
+          market[g.id] = {
+            price: Math.max(8, Math.round(g.basePrice * mult)),
+            stock: s.type === 'city' ? 18 : (s.type === 'castle' ? 8 : 12)
+          };
+        });
+
+        settlements.push({
+          id: 'set_' + idx,
+          name: s.name,
+          type: s.type,
+          kingdomId: s.k,
+          x: s.x,
+          z: s.z,
+          prosperity: s.type === 'city' ? 3200 : (s.type === 'castle' ? 1600 : 900),
+          garrison: s.type === 'city' ? 95 : (s.type === 'castle' ? 65 : 22),
+          raidedTimer: 0,
+          buildings: { barracks: 1, market: 1, walls: s.type === 'castle' ? 2 : 1 },
+          market,
+          recruitsAvailable: s.type === 'village' ? 7 : 5
+        });
+      });
+
+      return {
+        player: {
+          name: charData.name || 'Alparslan',
+          gender: charData.gender,
+          color: charData.color,
+          weapon: charData.weapon, // sword, axe, bow
+          origin: charData.origin,
+          level: 1,
+          xp: 0,
+          gold: cfg.gold,
+          renown: cfg.renown,
+          morale: 78,
+          food: 25,
+          x: 0,
+          z: 0,
+          targetX: 0,
+          targetZ: 0,
+          kingdomId: null, // null = Bağımsız
+          isKing: false,
+          customKingdom: null,
+          taxRate: 'Orta',
+          skills: cfg.skills,
+          troops: { ...cfg.troops },
+          troopXp: {},
+          prisoners: 0,
+          inventory: { grain: 5, meat: 2 },
+          companions: [],
+          activeQuest: {
+            title: 'Kıtanın Yükselen Kılıcı',
+            desc: '2 haydut birliğini yen veya 50 Nam kazanarak krallıkların dikkatini çek.',
+            progress: 0,
+            goal: 2,
+            rewardGold: 600,
+            rewardRenown: 25
+          }
+        },
+        day: 1,
+        timeOfDay: 0.35, // 0..1 arası (0.5 öğlen)
+        weather: 'Güneşli',
+        kingdoms,
+        settlements,
+        aiParties: []
+      };
+    }
+
+    const SaveSystem = {
+      KEY: 'mirbaclord_save_v1',
+      saveGame() {
+        if (!GameState) return;
+        try {
+          localStorage.setItem(this.KEY, JSON.stringify(GameState));
+          UI.toast('💾 Oyun başarıyla kaydedildi!');
+          this.checkSaveBadge();
+        } catch (e) {
+          UI.toast('⚠️ Kayıt sırasında hata oluştu.');
+        }
+      },
+      loadGame() {
+        const raw = localStorage.getItem(this.KEY);
+        if (!raw) {
+          UI.toast('Kayıtlı oyun bulunamadı.');
+          return;
+        }
+        try {
+          GameState = JSON.parse(raw);
+          Game.enterWorldFromSave();
+          UI.toast('📜 Kayıtlı oyun yüklendi!');
+        } catch (e) {
+          UI.toast('Kayıt dosyası bozuk.');
+        }
+      },
+      checkSaveBadge() {
+        const raw = localStorage.getItem(this.KEY);
+        const badge = document.getElementById('save-info-badge');
+        if (raw && badge) {
+          const data = JSON.parse(raw);
+          badge.innerText = `${data.player.name} • Gün ${data.day}`;
+        }
+      }
+    };
+
+    /* ============================================================================
+       4. THREE.JS 3D MOTORU (ANA MENÜ, DÜNYA HARİTASI VE SAVAŞ SAHNESİ YÖNETİCİSİ)
+       ============================================================================ */
+    const Engine3D = {
+      scene: null,
+      camera: null,
+      renderer: null,
+      mode: 'MENU', // 'MENU', 'WORLD', 'BATTLE'
+      clock: new THREE.Clock(),
+      dirLight: null,
+      ambientLight: null,
+
+      init() {
+        const canvas = document.getElementById('game-canvas');
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.5, 900);
+
+        window.addEventListener('resize', () => {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        this.setupMenuBackdrop();
+        this.animate();
+      },
+
+      clearScene() {
+        while (this.scene.children.length > 0) {
+          this.scene.remove(this.scene.children[0]);
+        }
+      },
+
+      setupLights(skyColor = 0x1a1410, fogDensity = 0.004) {
+        this.scene.background = new THREE.Color(skyColor);
+        this.scene.fog = new THREE.FogExp2(skyColor, fogDensity);
+
+        this.ambientLight = new THREE.AmbientLight(0xffeedd, 0.55);
+        this.scene.add(this.ambientLight);
+
+        this.dirLight = new THREE.DirectionalLight(0xffdf9e, 1.15);
+        this.dirLight.position.set(80, 140, 60);
+        this.dirLight.castShadow = true;
+        this.dirLight.shadow.mapSize.width = 1024;
+        this.dirLight.shadow.mapSize.height = 1024;
+        this.scene.add(this.dirLight);
+      },
+
+      // Ana Menü 3D Orta Çağ Kale & Ordu Arka Planı
+      setupMenuBackdrop() {
+        this.mode = 'MENU';
+        this.clearScene();
+        this.setupLights(0x18110c, 0.012);
+
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(200, 200),
+          new THREE.MeshStandardMaterial({ color: 0x262118, roughness: 0.9 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        this.scene.add(ground);
+
+        // Arka planda görkemli kale silüeti
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0x443d36, roughness: 0.85 });
+        const keep = new THREE.Mesh(new THREE.BoxGeometry(18, 22, 14), stoneMat);
+        keep.position.set(12, 11, -25);
+        this.scene.add(keep);
+
+        for (let i = -2; i <= 2; i++) {
+          const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 26, 8), stoneMat);
+          tower.position.set(12 + i * 9, 13, -22);
+          this.scene.add(tower);
+        }
+
+        // Sancaklar ve asker silüetleri
+        const bannerMat = new THREE.MeshStandardMaterial({ color: 0x8b0000 });
+        for (let i = 0; i < 14; i++) {
+          const soldier = this.createHumanoidMesh(0x8b0000, i % 3 === 0);
+          soldier.position.set(-4 + (i % 7) * 3.5, 0, -5 - Math.floor(i / 7) * 4);
+          this.scene.add(soldier);
+        }
+        const flag = new THREE.Mesh(new THREE.BoxGeometry(0.3, 12, 0.3), stoneMat);
+        flag.position.set(6, 6, -8);
+        const cloth = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.2, 0.15), bannerMat);
+        cloth.position.set(7.8, 10.5, -8);
+        this.scene.add(flag, cloth);
+
+        this.camera.position.set(-14, 7, 14);
+        this.camera.lookAt(6, 6, -15);
+      },
+
+      // Stilize 3D İnsan / Atlı Savaşçı Modeli Oluşturucu
+      createHumanoidMesh(colorHex, mounted = false, hasShield = false, isRanged = false) {
+        const group = new THREE.Group();
+        const armorMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5, metalness: 0.3 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xdba982 });
+        const metalMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.25 });
+
+        let yOffset = 0;
+        if (mounted) {
+          const horseMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.8 });
+          const horseBody = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 2.2), horseMat);
+          horseBody.position.y = 1.1;
+          horseBody.castShadow = true;
+          const horseNeck = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 0.65), horseMat);
+          horseNeck.position.set(0, 1.75, 0.95);
+          horseNeck.rotation.x = 0.35;
+          group.add(horseBody, horseNeck);
+          yOffset = 1.25;
+        }
+
+        // Gövde
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 0.5), armorMat);
+        torso.position.y = yOffset + 1.15;
+        torso.castShadow = true;
+        group.add(torso);
+
+        // Kafa & Miğfer
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), skinMat);
+        head.position.y = yOffset + 1.98;
+        const helmet = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.45, 8), metalMat);
+        helmet.position.y = yOffset + 2.22;
+        group.add(head, helmet);
+
+        // Silah (Kılıç veya Yay)
+        if (isRanged) {
+          const bow = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+          bow.position.set(0.45, yOffset + 1.35, 0.35);
+          bow.rotation.y = Math.PI / 2;
+          group.add(bow);
+        } else {
+          const sword = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.3, 0.16), metalMat);
+          sword.position.set(0.58, yOffset + 1.45, 0.3);
+          sword.rotation.x = 0.35;
+          group.add(sword);
+        }
+
+        // Kalkan
+        if (hasShield) {
+          const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.1, 12), armorMat);
+          shield.rotation.x = Math.PI / 2;
+          shield.position.set(-0.55, yOffset + 1.2, 0.35);
+          group.add(shield);
+        }
+
+        return group;
+      },
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        const dt = Math.min(this.clock.getDelta(), 0.05);
+
+        if (this.mode === 'MENU') {
+          const t = Date.now() * 0.00025;
+          this.camera.position.x = -12 + Math.sin(t) * 4;
+          this.camera.lookAt(6, 5, -16);
+        } else if (this.mode === 'WORLD') {
+          WorldMap.update(dt);
+        } else if (this.mode === 'BATTLE') {
+          BattleEngine.update(dt);
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    };
+
+    /* ============================================================================
+       5. AÇIK DÜNYA HARİTASI SİSTEMİ (3D KITA, AI ORDULAR, KERVANLAR, HAVA DURUMU)
+       ============================================================================ */
+    const WorldMap = {
+      timeScale: 1,
+      playerMesh: null,
+      aiMeshes: [],
+      settlementMeshes: {},
+      raycaster: new THREE.Raycaster(),
+      mouse: new THREE.Vector2(),
+      groundMesh: null,
+      targetMarker: null,
+      dayAccumulator: 0,
+      isPausedByModal: false,
+
+      enter() {
+        Engine3D.mode = 'WORLD';
+        Engine3D.clearScene();
+        Engine3D.setupLights(0x6ba3be, 0.0022);
+
+        // Kıta Zemini (Biyom renk geçişli arazi)
+        const geo = new THREE.PlaneGeometry(420, 420, 64, 64);
+        geo.rotateX(-Math.PI / 2);
+        const pos = geo.attributes.position;
+        const colors = [];
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          // Dağ ve tepe yükseltileri
+          let h = Math.sin(x * 0.04) * Math.cos(z * 0.04) * 3.5;
+          if (Math.abs(x) > 165 || Math.abs(z) > 165) h += 14; // Sınır dağları
+          pos.setY(i, h);
+
+          // Biyom Renkleri (Kuzey Karlı, Güney Çöl, Batı Yeşil, Doğu Bozkır)
+          const c = new THREE.Color();
+          if (z < -105) c.setHex(0xe2e8f0); // Sturgia Karları
+          else if (z > 105) c.setHex(0xd9b36c); // Aserai Çölü
+          else if (x > 95) c.setHex(0x8a9a5b); // Khuzaite Bozkırı
+          else if (x < -40 && z < 0) c.setHex(0x2d5a27); // Battania Ormanı
+          else c.setHex(0x4d7c32); // Verimli Ovalar
+          colors.push(c.r, c.g, c.b);
+        }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        geo.computeVertexNormals();
+
+        this.groundMesh = new THREE.Mesh(
+          geo,
+          new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })
+        );
+        this.groundMesh.receiveShadow = true;
+        Engine3D.scene.add(this.groundMesh);
+
+        // Orman ağaçları ve dekoratif kayalar
+        const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4a2f1d });
+        const treeLeafMat = new THREE.MeshStandardMaterial({ color: 0x1e4620 });
+        for (let i = 0; i < 110; i++) {
+          const tx = (Math.random() - 0.5) * 310;
+          const tz = (Math.random() - 0.5) * 310;
+          if (tz > 95) continue; // Çölde ağaç az olsun
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 2.5, 6), treeTrunkMat);
+          trunk.position.y = 1.25;
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(2.2, 5.5, 7), treeLeafMat);
+          crown.position.y = 4.5;
+          tree.add(trunk, crown);
+          tree.position.set(tx, 0.5, tz);
+          Engine3D.scene.add(tree);
+        }
+
+        // Yerleşkeleri 3D Dünyaya Yerleştir
+        this.settlementMeshes = {};
+        GameState.settlements.forEach(s => {
+          const k = GameState.kingdoms.find(kd => kd.id === s.kingdomId);
+          const color = s.kingdomId === 'player' ? GameState.player.color : (k ? k.color : '#888888');
+          const group = new THREE.Group();
+
+          const baseMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.8 });
+          const bannerMat = new THREE.MeshStandardMaterial({ color });
+
+          if (s.type === 'city') {
+            const wall = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 7.2, 4.5, 8), baseMat);
+            wall.position.y = 2.25;
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 9, 8), baseMat);
+            tower.position.y = 4.5;
+            const dome = new THREE.Mesh(new THREE.ConeGeometry(2.6, 3, 8), bannerMat);
+            dome.position.y = 10.2;
+            group.add(wall, tower, dome);
+          } else if (s.type === 'castle') {
+            const keep = new THREE.Mesh(new THREE.BoxGeometry(7, 6.5, 7), baseMat);
+            keep.position.y = 3.25;
+            const flag = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.5, 0.2), bannerMat);
+            flag.position.set(1.2, 8.2, 0);
+            group.add(keep, flag);
+          } else {
+            for (let h = 0; h < 3; h++) {
+              const hut = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 2.4), new THREE.MeshStandardMaterial({ color: 0x855e42 }));
+              hut.position.set((h - 1) * 2.8, 0.9, (h % 2) * 2);
+              const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.4, 4), bannerMat);
+              roof.position.set((h - 1) * 2.8, 2.3, (h % 2) * 2);
+              roof.rotation.y = Math.PI / 4;
+              group.add(hut, roof);
+            }
+          }
+
+          group.position.set(s.x, 0.8, s.z);
+          group.userData = { settlementId: s.id };
+          Engine3D.scene.add(group);
+          this.settlementMeshes[s.id] = group;
+        });
+
+        // Oyuncu Birliği 3D Sancağı & Süvarisi
+        this.playerMesh = Engine3D.createHumanoidMesh(GameState.player.color, true, true, false);
+        this.playerMesh.scale.set(1.5, 1.5, 1.5);
+        this.playerMesh.position.set(GameState.player.x, 1, GameState.player.z);
+        Engine3D.scene.add(this.playerMesh);
+
+        // Tıklama Hedef İşaretçisi
+        this.targetMarker = new THREE.Mesh(
+          new THREE.RingGeometry(1.4, 2.1, 20),
+          new THREE.MeshBasicMaterial({ color: 0xd4af37, side: THREE.DoubleSide })
+        );
+        this.targetMarker.rotation.x = -Math.PI / 2;
+        this.targetMarker.position.set(GameState.player.targetX, 1.2, GameState.player.targetZ);
+        Engine3D.scene.add(this.targetMarker);
+
+        // AI Lordlar, Kervanlar ve Haydut Birlikleri Oluştur
+        if (GameState.aiParties.length === 0) {
+          this.spawnInitialAIParties();
+        }
+        this.rebuildAIMeshes();
+
+        // Tıklama ile Haritada Hareket Dinleyicisi
+        const canvas = document.getElementById('game-canvas');
+        canvas.onclick = (e) => this.handleWorldClick(e);
+
+        UI.updateWorldHUD();
+      },
+
+      spawnInitialAIParties() {
+        // Her krallık için 2 Lord ordusu
+        GameState.kingdoms.forEach((k, idx) => {
+          const home = GameState.settlements.find(s => s.kingdomId === k.id) || { x: 0, z: 0 };
+          for (let i = 0; i < 2; i++) {
+            GameState.aiParties.push({
+              id: 'lord_' + k.id + '_' + i,
+              name: `${k.name.split(' ')[0]} Lordu ${['Valan', 'Tostig', 'Kael', 'Boran', 'Zoran', 'Alaric'][idx % 6]}`,
+              type: 'lord',
+              kingdomId: k.id,
+              color: k.color,
+              x: home.x + (Math.random() - 0.5) * 30,
+              z: home.z + (Math.random() - 0.5) * 30,
+              tx: (Math.random() - 0.5) * 260,
+              tz: (Math.random() - 0.5) * 260,
+              troopsCount: 38 + Math.floor(Math.random() * 35),
+              speed: 7.5
+            });
+          }
+        });
+
+        // 8 Haydut Çetesi
+        for (let b = 0; b < 8; b++) {
+          GameState.aiParties.push({
+            id: 'bandit_' + b,
+            name: b % 2 === 0 ? 'Çapulcu Sürüsü' : 'Dağ Haydutları',
+            type: 'bandit',
+            kingdomId: 'bandits',
+            color: '#1f2937',
+            x: (Math.random() - 0.5) * 260,
+            z: (Math.random() - 0.5) * 260,
+            tx: (Math.random() - 0.5) * 260,
+            tz: (Math.random() - 0.5) * 260,
+            troopsCount: 8 + Math.floor(Math.random() * 14),
+            speed: 6.8
+          });
+        }
+
+        // 6 Tüccar Kervanı
+        for (let c = 0; c < 6; c++) {
+          const k = GameState.kingdoms[c % GameState.kingdoms.length];
+          GameState.aiParties.push({
+            id: 'caravan_' + c,
+            name: `${k.name.split(' ')[0]} Kervanı`,
+            type: 'caravan',
+            kingdomId: k.id,
+            color: '#eab308',
+            x: (Math.random() - 0.5) * 200,
+            z: (Math.random() - 0.5) * 200,
+            tx: (Math.random() - 0.5) * 200,
+            tz: (Math.random() - 0.5) * 200,
+            troopsCount: 16,
+            speed: 6.2
+          });
+        }
+      },
+
+      rebuildAIMeshes() {
+        this.aiMeshes.forEach(m => Engine3D.scene.remove(m.mesh));
+        this.aiMeshes = [];
+        GameState.aiParties.forEach(p => {
+          const mesh = Engine3D.createHumanoidMesh(p.color, p.type !== 'bandit', p.type === 'lord', false);
+          mesh.scale.set(1.25, 1.25, 1.25);
+          mesh.position.set(p.x, 1, p.z);
+          Engine3D.scene.add(mesh);
+          this.aiMeshes.push({ id: p.id, mesh });
+        });
+      },
+
+      handleWorldClick(e) {
+        if (Engine3D.mode !== 'WORLD' || this.isPausedByModal) return;
+        this.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        this.mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        this.raycaster.setFromCamera(this.mouse, Engine3D.camera);
+
+        const hits = this.raycaster.intersectObject(this.groundMesh);
+        if (hits.length > 0) {
+          const pt = hits[0].point;
+          GameState.player.targetX = THREE.MathUtils.clamp(pt.x, -175, 175);
+          GameState.player.targetZ = THREE.MathUtils.clamp(pt.z, -175, 175);
+          this.targetMarker.position.set(GameState.player.targetX, 1.2, GameState.player.targetZ);
+          AudioEngine.playClick();
+        }
+      },
+
+      setTimeScale(scale) {
+        this.timeScale = scale;
+        [0, 1, 2].forEach(i => {
+          const el = document.getElementById('spd-' + i);
+          if (el) el.className = 'px-2 py-1 rounded bg-stone-800 hover:bg-amber-900';
+        });
+        const activeId = scale === 0 ? 'spd-0' : (scale === 1 ? 'spd-1' : 'spd-2');
+        const activeEl = document.getElementById(activeId);
+        if (activeEl) activeEl.className = 'px-2 py-1 rounded bg-amber-700 text-white';
+      },
+
+      update(dt) {
+        if (!GameState) return;
+        const effectiveDt = this.isPausedByModal ? 0 : dt * this.timeScale;
+
+        // Oyuncu Harita Hareketi
+        const p = GameState.player;
+        const dx = p.targetX - p.x;
+        const dz = p.targetZ - p.z;
+        const dist = Math.hypot(dx, dz);
+
+        if (dist > 0.8 && effectiveDt > 0) {
+          let speed = 13.5;
+          if (p.origin === 'nomad') speed *= 1.15;
+          if (p.companions.includes('comp_1')) speed *= 1.1;
+
+          const move = Math.min(dist, speed * effectiveDt);
+          p.x += (dx / dist) * move;
+          p.z += (dz / dist) * move;
+          this.playerMesh.rotation.y = Math.atan2(dx, dz);
+        }
+        this.playerMesh.position.set(p.x, 1, p.z);
+
+        // İzometrik / Stratejik Kamera Takibi
+        Engine3D.camera.position.lerp(new THREE.Vector3(p.x, 46, p.z + 44), 0.1);
+        Engine3D.camera.lookAt(p.x, 1, p.z);
+
+        // Günlük Döngü, Erzak Tüketimi ve AI Yaşayan Dünya
+        if (effectiveDt > 0) {
+          this.dayAccumulator += effectiveDt;
+          GameState.timeOfDay = (GameState.timeOfDay + effectiveDt * 0.035) % 1;
+
+          // Gece/Gündüz Işık Değişimi
+          const sunIntensity = 0.35 + Math.sin(GameState.timeOfDay * Math.PI) * 0.9;
+          Engine3D.dirLight.intensity = Math.max(0.25, sunIntensity);
+          const sky = new THREE.Color().setHSL(0.56, 0.35, 0.12 + Math.sin(GameState.timeOfDay * Math.PI) * 0.38);
+          Engine3D.scene.background = sky;
+          Engine3D.scene.fog.color = sky;
+
+          // Her 16 saniyede 1 Oyun Günü geçer
+          if (this.dayAccumulator >= 16) {
+            this.dayAccumulator = 0;
+            this.advanceDay();
+          }
+
+          // AI Birlik Hareketleri ve Çatışmalar
+          this.updateAIParties(effectiveDt);
+
+          // Yerleşke & Düşman Çarpışma Kontrolü
+          this.checkWorldInteractions();
+        }
+      },
+
+      advanceDay() {
+        GameState.day += 1;
+        const totalTroops = Game.getTotalTroops();
+        const foodNeeded = Math.max(1, Math.ceil(totalTroops / 6));
+        const wageNeeded = Game.getDailyWage();
+
+        // Erzak tüketimi
+        if (GameState.player.food >= foodNeeded) {
+          GameState.player.food -= foodNeeded;
+          GameState.player.morale = Math.min(100, GameState.player.morale + 1);
+        } else {
+          GameState.player.food = 0;
+          GameState.player.morale = Math.max(10, GameState.player.morale - 6);
+          UI.addLog('⚠️ Ordunun erzağı tükendi! Askerlerin morali düşüyor.');
+        }
+
+        // Maaş ve Gelir Hesabı
+        let dailyIncome = 0;
+        if (GameState.player.companions.includes('comp_3')) dailyIncome += 35;
+        GameState.settlements.forEach(s => {
+          if (s.kingdomId === 'player') {
+            const taxMult = GameState.player.taxRate === 'Yüksek' ? 1.4 : (GameState.player.taxRate === 'Düşük' ? 0.7 : 1.0);
+            dailyIncome += Math.round((s.prosperity / 15) * taxMult);
+          }
+          // Köylerde asker yenilenmesi
+          if (Math.random() < 0.5) s.recruitsAvailable = Math.min(10, s.recruitsAvailable + 2);
+        });
+
+        const netGold = dailyIncome - wageNeeded;
+        GameState.player.gold = Math.max(0, GameState.player.gold + netGold);
+
+        // Hava Durumu Değişimi
+        if (GameState.day % 3 === 0) {
+          const weathers = ['☀️ Güneşli', '🌧️ Yağmurlu', '🌫️ Sisli', '❄️ Karlı'];
+          GameState.weather = weathers[Math.floor(Math.random() * weathers.length)];
+        }
+
+        UI.addLog(`📅 Gün ${GameState.day}: Gelir +${dailyIncome} Dinar, Maaş -${wageNeeded} Dinar.`);
+        UI.updateWorldHUD();
+      },
+
+      updateAIParties(dt) {
+        GameState.aiParties.forEach((ai, index) => {
+          const dx = ai.tx - ai.x;
+          const dz = ai.tz - ai.z;
+          const d = Math.hypot(dx, dz);
+          if (d < 3) {
+            // Yeni devriye hedefi seç
+            const randomSet = GameState.settlements[Math.floor(Math.random() * GameState.settlements.length)];
+            ai.tx = randomSet.x + (Math.random() - 0.5) * 25;
+            ai.tz = randomSet.z + (Math.random() - 0.5) * 25;
+          } else {
+            ai.x += (dx / d) * ai.speed * dt;
+            ai.z += (dz / d) * ai.speed * dt;
+          }
+
+          const meshObj = this.aiMeshes[index];
+          if (meshObj) {
+            meshObj.mesh.position.set(ai.x, 1, ai.z);
+            meshObj.mesh.rotation.y = Math.atan2(dx, dz);
+          }
+        });
+      },
+
+      checkWorldInteractions() {
+        const p = GameState.player;
+        // 1. Yerleşkeye Giriş Kontrolü (Hedef yerleşkeye yakınsa)
+        for (const s of GameState.settlements) {
+          const distToTarget = Math.hypot(p.targetX - s.x, p.targetZ - s.z);
+          const distNow = Math.hypot(p.x - s.x, p.z - s.z);
+          if (distToTarget < 5.5 && distNow < 5.5) {
+            p.targetX = p.x;
+            p.targetZ = p.z;
+            this.openSettlementModal(s);
+            return;
+          }
+        }
+
+        // 2. AI Birliklerle Karşılaşma Kontrolü
+        for (const ai of GameState.aiParties) {
+          const dist = Math.hypot(p.x - ai.x, p.z - ai.z);
+          if (dist < 4.2) {
+            p.targetX = p.x;
+            p.targetZ = p.z;
+            this.openPartyEncounterModal(ai);
+            return;
+          }
+        }
+      },
+
+      leaveEncounter() {
+        this.isPausedByModal = false;
+        UI.toggleModal('encounter-modal', false);
+        UI.updateWorldHUD();
+      },
+
+      // Yerleşke (Şehir / Kale / Köy) Etkileşim Menüsü
+      openSettlementModal(settlement, defaultTab = 'overview') {
+        this.isPausedByModal = true;
+        const k = GameState.kingdoms.find(kd => kd.id === settlement.kingdomId);
+        const isPlayerOwned = settlement.kingdomId === 'player';
+        const isAtWar = !isPlayerOwned && pIsAtWarWith(settlement.kingdomId);
+
+        document.getElementById('enc-title').innerText = settlement.name;
+        const tag = document.getElementById('enc-faction-tag');
+        tag.innerText = isPlayerOwned ? (GameState.player.customKingdom?.name || 'Senin Krallığın') : (k ? k.name : 'Tarafsız');
+        tag.style.backgroundColor = isPlayerOwned ? GameState.player.color : (k ? k.color : '#555');
+
+        document.getElementById('enc-subtitle').innerText = `${settlement.type === 'city' ? 'Büyük Şehir' : (settlement.type === 'castle' ? 'Stratejik Kale' : 'Üretim Köyü')} • Refah: ${settlement.prosperity} • Garnizon: ${settlement.garrison} Asker`;
+
+        const tabsEl = document.getElementById('enc-tabs');
+        tabsEl.innerHTML = `
+          <button onclick="WorldMap.openSettlementModal(GameState.settlements.find(x=>x.id==='${settlement.id}'), 'overview')" class="medieval-btn px-3 py-1.5 rounded-t text-xs">🏰 Meydan</button>
+          <button onclick="WorldMap.openSettlementModal(GameState.settlements.find(x=>x.id==='${settlement.id}'), 'recruit')" class="medieval-btn px-3 py-1.5 rounded-t text-xs">⚔️ Asker Topla (${settlement.recruitsAvailable})</button>
+          <button onclick="WorldMap.openSettlementModal(GameState.settlements.find(x=>x.id==='${settlement.id}'), 'market')" class="medieval-btn px-3 py-1.5 rounded-t text-xs">⚖️ Pazar & Ticaret</button>
+          ${settlement.type === 'city' ? `<button onclick="WorldMap.openSettlementModal(GameState.settlements.find(x=>x.id==='${settlement.id}'), 'tavern')" class="medieval-btn px-3 py-1.5 rounded-t text-xs">🍺 Han & Yoldaşlar</button>` : ''}
+        `;
+
+        const body = document.getElementById('enc-body');
+        if (defaultTab === 'overview') {
+          body.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="p-4 rounded bg-stone-900/80 border border-amber-900/50 space-y-2">
+                <h4 class="font-bold text-amber-300">Yerleşke Durumu</h4>
+                <p class="text-xs text-stone-300">Kültür: <strong>${k ? k.culture : 'Bağımsız'}</strong> (${k ? k.bonus : ''})</p>
+                <p class="text-xs text-stone-300">Diplomatik Durum: ${isPlayerOwned ? '<span class="text-emerald-400">Senin Mülkün</span>' : (isAtWar ? '<span class="text-red-400 font-bold">SAVAŞ HALİNDE</span>' : '<span class="text-sky-300">Barış / Tarafsız</span>')}</p>
+                <div class="pt-2 flex flex-wrap gap-2">
+                  <button onclick="Game.restAtSettlement()" class="medieval-btn px-3 py-2 rounded text-xs">⛺ Handa Dinlen (25 Dinar • Can & Moral Yeniler)</button>
+                </div>
+              </div>
+
+              <div class="p-4 rounded bg-stone-900/80 border border-red-900/50 space-y-2">
+                <h4 class="font-bold text-red-400">Askeri Harekat</h4>
+                ${isPlayerOwned ? `
+                  <p class="text-xs text-stone-300">Bu yerleşke senin sancağın altında. Garnizonu güçlendirebilir veya vergi toplayabilirsin.</p>
+                  <button onclick="Game.reinforceGarrison('${settlement.id}')" class="medieval-btn px-3 py-2 rounded text-xs">🛡️ Garnizona 150 Dinar Yatır (+10 Muhafız)</button>
+                ` : `
+                  <p class="text-xs text-stone-300">Düşman yerleşkesini kuşatarak fethedebilir veya köyü yağmalayarak ganimet elde edebilirsin.</p>
+                  ${settlement.type !== 'village' ? `
+                    <button onclick="BattleEngine.startSiege('${settlement.id}')" class="medieval-btn medieval-btn-crimson w-full py-2.5 rounded text-xs font-bold">
+                      🔥 Kaleyi / Şehri Kuşat (3D Kuşatma Savaşı)
+                    </button>
+                  ` : `
+                    <button onclick="Game.raidVillage('${settlement.id}')" class="medieval-btn medieval-btn-crimson w-full py-2.5 rounded text-xs font-bold">
+                      🔥 Köyü Yağmala (Ganimet & Savaş İlanı)
+                    </button>
+                  `}
+                `}
+              </div>
+            </div>
+          `;
+        } else if (defaultTab === 'recruit') {
+          // Yerleşke kültürüne uygun askerler sun
+          const availablePool = ['recruit', 'infantry', 'archer'];
+          if (settlement.kingdomId === 'vlandia') availablePool.push('cavalry');
+          if (settlement.kingdomId === 'khuzait') availablePool.push('horse_arc');
+
+          let html = `<div class="flex justify-between items-center mb-2">
+            <span class="text-xs text-stone-300">Mevcut Gönüllü Sayısı: <strong class="text-amber-400">${settlement.recruitsAvailable}</strong></span>
+            <span class="text-xs text-amber-300">Hazine: ${GameState.player.gold} Dinar</span>
+          </div><div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+
+          availablePool.forEach(tKey => {
+            const tr = TROOP_TYPES[tKey];
+            html += `
+              <div class="p-3 rounded bg-stone-900 border border-stone-700 flex items-center justify-between">
+                <div>
+                  <div class="font-bold text-amber-200">${tr.name} <span class="text-[10px] px-1.5 py-0.5 bg-stone-800 rounded">Seviye ${tr.tier}</span></div>
+                  <div class="text-xs text-stone-400">Can: ${tr.hp} • Saldırı: ${tr.atk} • Maaş: ${tr.wage}/gün</div>
+                </div>
+                <button onclick="Game.recruitTroop('${settlement.id}', '${tKey}')" ${settlement.recruitsAvailable <= 0 || GameState.player.gold < tr.cost ? 'disabled' : ''} class="medieval-btn medieval-btn-gold px-3 py-2 rounded text-xs">
+                  Al (${tr.cost} Dinar)
+                </button>
+              </div>
+            `;
+          });
+          html += `</div>`;
+          body.innerHTML = html;
+        } else if (defaultTab === 'market') {
+          let html = `<div class="flex justify-between items-center mb-2 text-xs">
+            <span class="text-stone-300">Düşük fiyattan alıp yüksek fiyatlı şehirlerde satarak kervan karı elde et!</span>
+            <span class="text-amber-300 font-bold">Altın: ${GameState.player.gold} • Erzak: ${GameState.player.food}</span>
+          </div><div class="space-y-2">`;
+
+          TRADE_GOODS.forEach(g => {
+            const mItem = settlement.market[g.id];
+            const playerQty = GameState.player.inventory[g.id] || 0;
+            const priceColor = mItem.price < g.basePrice * 0.85 ? 'text-emerald-400' : (mItem.price > g.basePrice * 1.15 ? 'text-red-400' : 'text-amber-200');
+            html += `
+              <div class="p-2.5 rounded bg-stone-900/90 border border-stone-800 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-semibold text-sm">${g.name}</span>
+                  <span class="text-xs text-stone-400 ml-2">(Ort: ${g.basePrice} Dinar)</span>
+                </div>
+                <div class="flex items-center gap-3 text-xs">
+                  <span>Fiyat: <strong class="${priceColor}">${mItem.price} Dinar</strong></span>
+                  <span>Stok: <strong>${mItem.stock}</strong></span>
+                  <span>Sende: <strong class="text-sky-300">${playerQty}</strong></span>
+                  <button onclick="Game.tradeGood('${settlement.id}', '${g.id}', 'buy')" ${mItem.stock <= 0 || GameState.player.gold < mItem.price ? 'disabled' : ''} class="medieval-btn px-2.5 py-1 rounded">Satın Al</button>
+                  <button onclick="Game.tradeGood('${settlement.id}', '${g.id}', 'sell')" ${playerQty <= 0 ? 'disabled' : ''} class="medieval-btn medieval-btn-gold px-2.5 py-1 rounded">Sat</button>
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+          body.innerHTML = html;
+        } else if (defaultTab === 'tavern') {
+          let html = `<p class="text-xs text-stone-300 mb-3">Handa seçkin yoldaşlar kiralayarak orduna kalıcı liderlik, cerrahlık ve mühendislik bonusları kazandır.</p><div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+          COMPANIONS_POOL.forEach(comp => {
+            const alreadyHired = GameState.player.companions.includes(comp.id);
+            html += `
+              <div class="p-3.5 rounded bg-stone-900 border border-amber-900/50 flex flex-col justify-between gap-2">
+                <div>
+                  <div class="font-bold text-amber-300">${comp.name}</div>
+                  <div class="text-xs text-sky-300">${comp.role}</div>
+                  <div class="text-xs text-stone-400 mt-1">${comp.bonusText}</div>
+                </div>
+                <button onclick="Game.hireCompanion('${comp.id}', ${comp.cost}, '${settlement.id}')" ${alreadyHired || GameState.player.gold < comp.cost ? 'disabled' : ''} class="medieval-btn medieval-btn-gold py-1.5 rounded text-xs">
+                  ${alreadyHired ? '✓ Orduna Katıldı' : `İşe Al (${comp.cost} Dinar)`}
+                </button>
+              </div>
+            `;
+          });
+          html += `</div>`;
+          body.innerHTML = html;
+        }
+
+        UI.toggleModal('encounter-modal', true);
+      },
+
+      // AI Birlik Karşılaşma Penceresi
+      openPartyEncounterModal(aiParty) {
+        this.isPausedByModal = true;
+        const k = GameState.kingdoms.find(kd => kd.id === aiParty.kingdomId);
+        document.getElementById('enc-title').innerText = aiParty.name;
+        const tag = document.getElementById('enc-faction-tag');
+        tag.innerText = aiParty.type === 'bandit' ? 'Haydutlar' : (k ? k.name : 'Tarafsız');
+        tag.style.backgroundColor = aiParty.color;
+        document.getElementById('enc-subtitle').innerText = `Birlik Gücü: ${aiParty.troopsCount} Savaşçı • Senin Ordun: ${Game.getTotalTroops()} Savaşçı`;
+        document.getElementById('enc-tabs').innerHTML = '';
+
+        const body = document.getElementById('enc-body');
+        body.innerHTML = `
+          <div class="p-4 rounded bg-stone-900/90 border border-amber-800/50 space-y-4">
+            <p class="text-stone-200 italic">"Dur yolcu! Mirbaçya topraklarında kılıcın mı konuşacak yoksa kesen mi?"</p>
+            <div class="flex flex-wrap gap-3">
+              <button onclick="BattleEngine.startFieldBattle('${aiParty.id}')" class="medieval-btn medieval-btn-crimson px-5 py-3 rounded-lg text-sm font-bold">
+                ⚔️ Meydan Savaşına Gir! (3D Muharebe)
+              </button>
+              <button onclick="Game.paySafePassage('${aiParty.id}')" class="medieval-btn px-4 py-3 rounded-lg text-sm">
+                💰 Geçiş Haracı Öde (120 Dinar)
+              </button>
+              <button onclick="WorldMap.leaveEncounter()" class="medieval-btn px-4 py-3 rounded-lg text-sm">
+                🐎 Geri Çekil
+              </button>
+            </div>
+          </div>
+        `;
+        UI.toggleModal('encounter-modal', true);
+      }
+    };
+
+    function pIsAtWarWith(kingdomId) {
+      if (!kingdomId || kingdomId === 'player') return false;
+      if (GameState.player.kingdomId && GameState.player.kingdomId !== 'player') {
+        const myK = GameState.kingdoms.find(k => k.id === GameState.player.kingdomId);
+        return myK ? myK.wars.includes(kingdomId) : false;
+      }
+      if (GameState.player.customKingdom) {
+        return GameState.player.customKingdom.wars.includes(kingdomId);
+      }
+      return false;
+    }
+
+    /* ============================================================================
+       6. OYUN MEKANİKLERİ & EKONOMİ / DİPLOMASİ İŞLEMLERİ
+       ============================================================================ */
+    const Game = {
+      startNewCampaign() {
+        const name = document.getElementById('cc-name').value.trim() || 'Alparslan';
+        const gender = document.getElementById('cc-gender').value;
+        const color = document.getElementById('cc-color').value;
+        const weapon = UI.creatorState.weapon;
+        const origin = UI.creatorState.origin;
+
+        GameState = createInitialState({ name, gender, color, weapon, origin });
+        AudioEngine.playWarHorn();
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('char-creator').classList.add('hidden');
+        document.getElementById('world-hud').classList.remove('hidden');
+        WorldMap.enter();
+        UI.toast(`⚔️ Destanın başladı, ${name}!`);
+      },
+
+      enterWorldFromSave() {
+        AudioEngine.playWarHorn();
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('char-creator').classList.add('hidden');
+        document.getElementById('world-hud').classList.remove('hidden');
+        WorldMap.enter();
+      },
+
+      getTotalTroops() {
+        if (!GameState) return 0;
+        return Object.values(GameState.player.troops).reduce((a, b) => a + b, 0);
+      },
+
+      getDailyWage() {
+        let total = 0;
+        for (const [k, count] of Object.entries(GameState.player.troops)) {
+          total += (TROOP_TYPES[k]?.wage || 3) * count;
+        }
+        return total;
+      },
+
+      recruitTroop(settlementId, troopKey) {
+        const s = GameState.settlements.find(x => x.id === settlementId);
+        const tr = TROOP_TYPES[troopKey];
+        if (!s || s.recruitsAvailable <= 0 || GameState.player.gold < tr.cost) return;
+
+        GameState.player.gold -= tr.cost;
+        s.recruitsAvailable -= 1;
+        GameState.player.troops[troopKey] = (GameState.player.troops[troopKey] || 0) + 1;
+        AudioEngine.playClick();
+        UI.toast(`+${tr.name} orduna katıldı!`);
+        WorldMap.openSettlementModal(s, 'recruit');
+        UI.updateWorldHUD();
+      },
+
+      upgradeTroop(troopKey) {
+        const tr = TROOP_TYPES[troopKey];
+        if (!tr || !tr.next) return;
+        const nextTr = TROOP_TYPES[tr.next];
+        const upgradeCost = Math.round(nextTr.cost * 0.65);
+        if ((GameState.player.troops[troopKey] || 0) <= 0 || GameState.player.gold < upgradeCost) {
+          UI.toast('Yetersiz altın veya terfi edecek asker yok.');
+          return;
+        }
+        GameState.player.gold -= upgradeCost;
+        GameState.player.troops[troopKey] -= 1;
+        GameState.player.troops[tr.next] = (GameState.player.troops[tr.next] || 0) + 1;
+        AudioEngine.playClick();
+        UI.toast(`⬆️ Bir asker ${nextTr.name} rütbesine terfi etti!`);
+        UI.openManagementTab('army');
+        UI.updateWorldHUD();
+      },
+
+      tradeGood(settlementId, goodId, action) {
+        const s = GameState.settlements.find(x => x.id === settlementId);
+        const gDef = TRADE_GOODS.find(x => x.id === goodId);
+        const mItem = s.market[goodId];
+        if (action === 'buy') {
+          if (mItem.stock <= 0 || GameState.player.gold < mItem.price) return;
+          GameState.player.gold -= mItem.price;
+          mItem.stock -= 1;
+          if (gDef.isFood) {
+            GameState.player.food += gDef.foodVal;
+          } else {
+            GameState.player.inventory[goodId] = (GameState.player.inventory[goodId] || 0) + 1;
+          }
+          // Arz-talep fiyat artışı
+          mItem.price = Math.round(mItem.price * 1.04);
+        } else {
+          const qty = GameState.player.inventory[goodId] || 0;
+          if (qty <= 0) return;
+          GameState.player.inventory[goodId] = qty - 1;
+          const sellPrice = Math.max(5, Math.round(mItem.price * 0.92));
+          GameState.player.gold += sellPrice;
+          mItem.stock += 1;
+          mItem.price = Math.max(8, Math.round(mItem.price * 0.96));
+          GameState.player.skills.trade += 1;
+        }
+        AudioEngine.playClick();
+        WorldMap.openSettlementModal(s, 'market');
+        UI.updateWorldHUD();
+      },
+
+      hireCompanion(compId, cost, settlementId) {
+        if (GameState.player.gold < cost || GameState.player.companions.includes(compId)) return;
+        GameState.player.gold -= cost;
+        GameState.player.companions.push(compId);
+        AudioEngine.playClick();
+        UI.toast('🤝 Yeni yoldaş orduna katıldı!');
+        const s = GameState.settlements.find(x => x.id === settlementId);
+        WorldMap.openSettlementModal(s, 'tavern');
+        UI.updateWorldHUD();
+      },
+
+      restAtSettlement() {
+        if (GameState.player.gold < 25) {
+          UI.toast('Yetersiz Dinar.');
+          return;
+        }
+        GameState.player.gold -= 25;
+        GameState.player.morale = Math.min(100, GameState.player.morale + 12);
+        AudioEngine.playClick();
+        UI.toast('⛺ Ordu dinlendi ve morali yükseldi (+12 Moral).');
+        UI.updateWorldHUD();
+      },
+
+      reinforceGarrison(settlementId) {
+        const s = GameState.settlements.find(x => x.id === settlementId);
+        if (!s || GameState.player.gold < 150) {
+          UI.toast('Yetersiz Dinar (150 Dinar gerekli).');
+          return;
+        }
+        GameState.player.gold -= 150;
+        s.garrison += 10;
+        UI.toast(`🛡️ ${s.name} garnizonu +10 muhafız ile güçlendirildi!`);
+        WorldMap.openSettlementModal(s, 'overview');
+        UI.updateWorldHUD();
+      },
+
+      raidVillage(settlementId) {
+        const s = GameState.settlements.find(x => x.id === settlementId);
+        if (!s) return;
+        const lootGold = 260 + Math.floor(Math.random() * 180);
+        GameState.player.gold += lootGold;
+        GameState.player.food += 14;
+        GameState.player.renown += 8;
+        s.prosperity = Math.max(200, s.prosperity - 300);
+        AudioEngine.playWarHorn();
+        UI.toast(`🔥 ${s.name} yağmalandı! +${lootGold} Dinar ve +14 Erzak elde edildi.`);
+        UI.addLog(`🔥 ${s.name} köyünü yağmaladın! Krallık sana düşman oldu.`);
+        WorldMap.leaveEncounter();
+      },
+
+      paySafePassage(aiId) {
+        if (GameState.player.gold < 120) {
+          UI.toast('Yeterli altının yok, savaşmalısın!');
+          return;
+        }
+        GameState.player.gold -= 120;
+        GameState.aiParties = GameState.aiParties.filter(a => a.id !== aiId);
+        WorldMap.rebuildAIMeshes();
+        WorldMap.leaveEncounter();
+        UI.toast('💰 120 Dinar ödeyerek çatışmadan kurtuldun.');
+      },
+
+      foundOwnKingdom() {
+        const kName = document.getElementById('new-kingdom-name')?.value.trim() || 'Mirbaç İmparatorluğu';
+        if (GameState.player.renown < 60 && GameState.settlements.filter(s => s.kingdomId === 'player').length === 0) {
+          UI.toast('Krallık kurmak için en az 60 Nam veya 1 ele geçirilmiş kale gerekir!');
+          return;
+        }
+        GameState.player.isKing = true;
+        GameState.player.kingdomId = 'player';
+        GameState.player.customKingdom = {
+          name: kName,
+          color: GameState.player.color,
+          wars: []
+        };
+        AudioEngine.playWarHorn();
+        UI.toast(`👑 ${kName} resmen ilan edildi! Artık bir Hükümdarsın!`);
+        UI.addLog(`👑 ${GameState.player.name}, ${kName} tahtına oturdu!`);
+        UI.openManagementTab('kingdom');
+        UI.updateWorldHUD();
+      }
+    };
+
+    /* ============================================================================
+       7. 3D GERÇEK ZAMANLI MEYDAN SAVAŞI VE KALE KUŞATMASI MOTORU
+       ============================================================================ */
+    const BattleEngine = {
+      units: [],
+      arrows: [],
+      playerUnit: null,
+      order: 'charge',
+      isSiege: false,
+      targetSettlementId: null,
+      targetAiPartyId: null,
+      keys: {},
+      joyVec: { x: 0, y: 0 },
+      camYaw: 0,
+      camPitch: 0.35,
+      isPointerLocked: false,
+      playerKills: 0,
+      playerBlocking: false,
+      attackCooldown: 0,
+      rewardSummary: null,
+
+      startFieldBattle(aiPartyId) {
+        const ai = GameState.aiParties.find(a => a.id === aiPartyId);
+        if (!ai) return;
+        this.isSiege = false;
+        this.targetAiPartyId = aiPartyId;
+        this.targetSettlementId = null;
+        this.initBattleScene(ai.troopsCount, ai.color, false);
+      },
+
+      startSiege(settlementId) {
+        const s = GameState.settlements.find(x => x.id === settlementId);
+        if (!s) return;
+        const k = GameState.kingdoms.find(kd => kd.id === s.kingdomId);
+        this.isSiege = true;
+        this.targetSettlementId = settlementId;
+        this.targetAiPartyId = null;
+        this.initBattleScene(Math.min(90, s.garrison), k ? k.color : '#8b0000', true);
+      },
+
+      initBattleScene(enemyTotalCount, enemyColorHex, isSiege) {
+        WorldMap.isPausedByModal = false;
+        UI.toggleModal('encounter-modal', false);
+        document.getElementById('world-hud').classList.add('hidden');
+        document.getElementById('battle-hud').classList.remove('hidden');
+
+        Engine3D.mode = 'BATTLE';
+        Engine3D.clearScene();
+        Engine3D.setupLights(isSiege ? 0x3b2d26 : 0x5d8aa8, 0.005);
+        AudioEngine.playWarHorn();
+
+        this.units = [];
+        this.arrows = [];
+        this.playerKills = 0;
+        this.order = 'charge';
+        this.camYaw = 0;
+
+        // Savaş Alanı Zemini
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(240, 240),
+          new THREE.MeshStandardMaterial({ color: isSiege ? 0x4a4238 : 0x3f6229, roughness: 0.92 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        Engine3D.scene.add(ground);
+
+        // Kuşatma Surları, Kapı ve Kuşatma Kulesi
+        if (isSiege) {
+          const wallMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.85 });
+          const leftWall = new THREE.Mesh(new THREE.BoxGeometry(45, 9, 4), wallMat);
+          leftWall.position.set(-28, 4.5, -35);
+          const rightWall = new THREE.Mesh(new THREE.BoxGeometry(45, 9, 4), wallMat);
+          rightWall.position.set(28, 4.5, -35);
+          // Kırılmış Gedik / Kapı Alanı
+          const gateDebris = new THREE.Mesh(new THREE.BoxGeometry(11, 1.2, 5), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+          gateDebris.position.set(0, 0.6, -35);
+
+          // Saldıran Kuşatma Kulesi & Mancınık Dekoru
+          const siegeTower = new THREE.Mesh(new THREE.BoxGeometry(6, 11, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+          siegeTower.position.set(-14, 5.5, -24);
+
+          Engine3D.scene.add(leftWall, rightWall, gateDebris, siegeTower);
+        }
+
+        // Oyuncu Savaşçısını Oluştur (Atlı veya Yaya)
+        const isMounted = !isSiege && (GameState.player.origin === 'noble' || GameState.player.origin === 'nomad' || (GameState.player.troops.cavalry || 0) > 0);
+        const pMesh = Engine3D.createHumanoidMesh(GameState.player.color, isMounted, GameState.player.weapon === 'sword', GameState.player.weapon === 'bow');
+        pMesh.position.set(0, 0, 35);
+        Engine3D.scene.add(pMesh);
+
+        this.playerUnit = {
+          id: 'player',
+          team: 'ally',
+          isPlayer: true,
+          hp: 160 + GameState.player.skills.melee,
+          maxHp: 160 + GameState.player.skills.melee,
+          atk: GameState.player.weapon === 'axe' ? 42 : 30,
+          def: GameState.player.weapon === 'sword' ? 18 : 10,
+          speed: isMounted ? 13.5 : 8.5,
+          mounted: isMounted,
+          ranged: GameState.player.weapon === 'bow',
+          mesh: pMesh,
+          x: 0, z: 35, yaw: Math.PI
+        };
+        this.units.push(this.playerUnit);
+
+        // Performans Limitine Göre Müttefik Askerleri Diz
+        const maxPerSide = Math.floor(GameSettings.battleSize / 2);
+        let allySpawned = 0;
+        for (const [tKey, count] of Object.entries(GameState.player.troops)) {
+          const tr = TROOP_TYPES[tKey];
+          for (let i = 0; i < count && allySpawned < maxPerSide; i++) {
+            const col = (allySpawned % 14) - 7;
+            const row = Math.floor(allySpawned / 14);
+            this.spawnUnit('ally', tr, GameState.player.color, col * 2.4, 28 + row * 2.5, isSiege);
+            allySpawned++;
+          }
+        }
+
+        // Düşman Askerlerini Diz
+        const enemyCount = Math.min(maxPerSide, enemyTotalCount);
+        for (let e = 0; e < enemyCount; e++) {
+          const col = (e % 14) - 7;
+          const row = Math.floor(e / 14);
+          const tr = e % 4 === 0 ? TROOP_TYPES.archer : (e % 5 === 0 && !isSiege ? TROOP_TYPES.cavalry : TROOP_TYPES.infantry);
+          this.spawnUnit('enemy', tr, enemyColorHex, col * 2.4, isSiege ? -40 - row * 2.2 : -30 - row * 2.5, isSiege);
+        }
+
+        this.setupBattleInputs();
+        this.updateBattleHUD();
+      },
+
+      spawnUnit(team, troopDef, colorHex, x, z, isSiege) {
+        const mounted = troopDef.mounted && !isSiege;
+        const mesh = Engine3D.createHumanoidMesh(colorHex, mounted, !troopDef.ranged, troopDef.ranged);
+        mesh.position.set(x, 0, z);
+        Engine3D.scene.add(mesh);
+
+        this.units.push({
+          id: team + '_' + Math.random(),
+          team,
+          isPlayer: false,
+          troopId: troopDef.id,
+          hp: troopDef.hp,
+          maxHp: troopDef.hp,
+          atk: troopDef.atk,
+          def: troopDef.def,
+          speed: mounted ? troopDef.speed : Math.min(6.8, troopDef.speed),
+          mounted,
+          ranged: troopDef.ranged,
+          cooldown: Math.random() * 1.2,
+          mesh,
+          x, z,
+          yaw: team === 'ally' ? Math.PI : 0
+        });
+      },
+
+      setupBattleInputs() {
+        window.onkeydown = (e) => {
+          this.keys[e.code] = true;
+          if (Engine3D.mode === 'BATTLE') {
+            if (e.code === 'Digit1') this.issueOrder('charge');
+            if (e.code === 'Digit2') this.issueOrder('follow');
+            if (e.code === 'Digit3') this.issueOrder('hold');
+            if (e.code === 'Digit4') this.issueOrder('skirmish');
+            if (e.code === 'Digit5') this.retreatBattle();
+            if (e.code === 'KeyQ') this.switchWeapon();
+          }
+        };
+        window.onkeyup = (e) => { this.keys[e.code] = false; };
+
+        const canvas = document.getElementById('game-canvas');
+        canvas.onclick = () => {
+          if (Engine3D.mode === 'BATTLE') this.playerAttack();
+        };
+        canvas.onmousemove = (e) => {
+          if (Engine3D.mode === 'BATTLE' && (e.buttons === 1 || e.buttons === 2)) {
+            this.camYaw -= e.movementX * 0.006;
+          }
+        };
+
+        // Mobil Joystick Dokunmatik Dinleyicileri
+        const zone = document.getElementById('joystick-zone');
+        const knob = document.getElementById('joystick-knob');
+        if (zone && knob) {
+          zone.ontouchmove = (e) => {
+            e.preventDefault();
+            const rect = zone.getBoundingClientRect();
+            const touch = e.touches[0];
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            let dx = (touch.clientX - cx) / 40;
+            let dy = (touch.clientY - cy) / 40;
+            const mag = Math.hypot(dx, dy);
+            if (mag > 1) { dx /= mag; dy /= mag; }
+            this.joyVec = { x: dx, y: dy };
+            knob.style.transform = `translate(${dx * 28}px, ${dy * 28}px)`;
+          };
+          zone.ontouchend = () => {
+            this.joyVec = { x: 0, y: 0 };
+            knob.style.transform = 'translate(0px, 0px)';
+          };
+        }
+      },
+
+      issueOrder(ord) {
+        this.order = ord;
+        const names = { charge: 'Hücum Et', follow: 'Beni Takip Et', hold: 'Kalkan Duvarı', skirmish: 'Okçu Ateşi' };
+        document.getElementById('bat-order-label').innerText = `Emir: ${names[ord]}`;
+        AudioEngine.playClick();
+      },
+
+      switchWeapon() {
+        if (!this.playerUnit) return;
+        this.playerUnit.ranged = !this.playerUnit.ranged;
+        document.getElementById('bat-weapon-name').innerText = this.playerUnit.ranged ? '🏹 Savaş Yayı' : '⚔️ Yakın Dövüş Silahı';
+        UI.toast(this.playerUnit.ranged ? 'Yay kuşanıldı!' : 'Yakın dövüş silahı kuşanıldı!');
+      },
+
+      setBlock(state) {
+        this.playerBlocking = state;
+      },
+
+      playerAttack() {
+        if (!this.playerUnit || this.playerUnit.hp <= 0 || this.attackCooldown > 0) return;
+        this.attackCooldown = 0.48;
+
+        if (this.playerUnit.ranged) {
+          // Ok Fırlat
+          AudioEngine.playBowShoot();
+          const dirX = -Math.sin(this.camYaw);
+          const dirZ = -Math.cos(this.camYaw);
+          this.spawnArrow('ally', this.playerUnit.x, 1.8, this.playerUnit.z, dirX, dirZ, 38 + GameState.player.skills.archery * 0.4);
+        } else {
+          // Yakın Dövüş Kılıç/Balta Savurma
+          AudioEngine.playSwordClash();
+          this.playerUnit.mesh.rotation.z = 0.35;
+          setTimeout(() => { if (this.playerUnit?.mesh) this.playerUnit.mesh.rotation.z = 0; }, 160);
+
+          this.units.forEach(u => {
+            if (u.team === 'enemy' && u.hp > 0) {
+              const dist = Math.hypot(u.x - this.playerUnit.x, u.z - this.playerUnit.z);
+              if (dist < 4.2) {
+                const dmg = Math.max(8, this.playerUnit.atk - u.def * 0.4);
+                this.damageUnit(u, dmg, true);
+              }
+            }
+          });
+        }
+      },
+
+      spawnArrow(team, x, y, z, dx, dz, damage) {
+        const arrowMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.08, 1.2),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        arrowMesh.position.set(x, y, z);
+        arrowMesh.rotation.y = Math.atan2(dx, dz);
+        Engine3D.scene.add(arrowMesh);
+        this.arrows.push({ team, mesh: arrowMesh, x, y, z, vx: dx * 48, vz: dz * 48, life: 1.8, damage });
+      },
+
+      damageUnit(unit, amount, byPlayer = false) {
+        unit.hp -= amount;
+        if (unit.hp <= 0) {
+          unit.hp = 0;
+          // Düşen asker animasyonu
+          unit.mesh.rotation.x = Math.PI / 2;
+          unit.mesh.position.y = 0.25;
+          if (byPlayer) this.playerKills++;
+        }
+      },
+
+      update(dt) {
+        if (!this.playerUnit) return;
+        if (this.attackCooldown > 0) this.attackCooldown -= dt;
+
+        // 1. Oyuncu Hareketi (WASD + Mobil Joystick)
+        if (this.playerUnit.hp > 0) {
+          let moveForward = 0;
+          let moveRight = 0;
+          if (this.keys['KeyW'] || this.keys['ArrowUp']) moveForward += 1;
+          if (this.keys['KeyS'] || this.keys['ArrowDown']) moveForward -= 1;
+          if (this.keys['KeyA'] || this.keys['ArrowLeft']) moveRight -= 1;
+          if (this.keys['KeyD'] || this.keys['ArrowRight']) moveRight += 1;
+
+          if (this.joyVec.x !== 0 || this.joyVec.y !== 0) {
+            moveForward = -this.joyVec.y;
+            moveRight = this.joyVec.x;
+          }
+
+          if (this.keys['KeyQ']) {}
+          if (moveRight !== 0 && !this.keys['KeyW']) this.camYaw -= moveRight * dt * 1.4;
+
+          const fwdX = -Math.sin(this.camYaw);
+          const fwdZ = -Math.cos(this.camYaw);
+          const rightX = Math.cos(this.camYaw);
+          const rightZ = -Math.sin(this.camYaw);
+
+          const vx = (fwdX * moveForward + rightX * moveRight) * this.playerUnit.speed;
+          const vz = (fwdZ * moveForward + rightZ * moveRight) * this.playerUnit.speed;
+
+          this.playerUnit.x = THREE.MathUtils.clamp(this.playerUnit.x + vx * dt, -105, 105);
+          this.playerUnit.z = THREE.MathUtils.clamp(this.playerUnit.z + vz * dt, -105, 105);
+          this.playerUnit.mesh.position.set(this.playerUnit.x, 0, this.playerUnit.z);
+          this.playerUnit.mesh.rotation.y = this.camYaw + Math.PI;
+        }
+
+        // Üçüncü Şahıs Omuz Kamerası
+        const camDist = this.playerUnit.mounted ? 9.5 : 7.5;
+        const camHeight = this.playerUnit.mounted ? 5.2 : 4.2;
+        const targetCamPos = new THREE.Vector3(
+          this.playerUnit.x + Math.sin(this.camYaw) * camDist,
+          camHeight,
+          this.playerUnit.z + Math.cos(this.camYaw) * camDist
+        );
+        Engine3D.camera.position.lerp(targetCamPos, 0.18);
+        Engine3D.camera.lookAt(
+          this.playerUnit.x - Math.sin(this.camYaw) * 8,
+          2.0,
+          this.playerUnit.z - Math.cos(this.camYaw) * 8
+        );
+
+        // 2. Ok Fiziği Güncelleme
+        for (let i = this.arrows.length - 1; i >= 0; i--) {
+          const ar = this.arrows[i];
+          ar.x += ar.vx * dt;
+          ar.z += ar.vz * dt;
+          ar.life -= dt;
+          ar.mesh.position.set(ar.x, ar.y, ar.z);
+
+          let hit = false;
+          for (const u of this.units) {
+            if (u.hp > 0 && u.team !== ar.team) {
+              if (Math.hypot(u.x - ar.x, u.z - ar.z) < 1.3) {
+                this.damageUnit(u, ar.damage, ar.team === 'ally');
+                hit = true;
+                break;
+              }
+            }
+          }
+          if (hit || ar.life <= 0) {
+            Engine3D.scene.remove(ar.mesh);
+            this.arrows.splice(i, 1);
+          }
+        }
+
+        // 3. Yapay Zeka Askerleri (Müttefik & Düşman Savaş AI)
+        let alliesAlive = 0;
+        let enemiesAlive = 0;
+
+        for (const u of this.units) {
+          if (u.hp <= 0) continue;
+          if (u.team === 'ally') alliesAlive++;
+          else enemiesAlive++;
+
+          if (u.isPlayer) continue;
+          if (u.cooldown > 0) u.cooldown -= dt;
+
+          // En yakın hedefi bul
+          let nearest = null;
+          let minDist = 999;
+          for (const other of this.units) {
+            if (other.hp > 0 && other.team !== u.team) {
+              const d = Math.hypot(other.x - u.x, other.z - u.z);
+              if (d < minDist) { minDist = d; nearest = other; }
+            }
+          }
+
+          if (!nearest) continue;
+
+          // Müttefik Emir Davranışı
+          let moveTargetX = nearest.x;
+          let moveTargetZ = nearest.z;
+          let shouldAdvance = true;
+
+          if (u.team === 'ally') {
+            if (this.order === 'follow') {
+              moveTargetX = this.playerUnit.x + (Math.random() - 0.5) * 8;
+              moveTargetZ = this.playerUnit.z + 4;
+              if (Math.hypot(moveTargetX - u.x, moveTargetZ - u.z) < 4) shouldAdvance = false;
+            } else if (this.order === 'hold') {
+              shouldAdvance = false;
+            } else if (this.order === 'skirmish' && u.ranged) {
+              shouldAdvance = minDist > 26;
+            }
+          }
+
+          // Menzilli Atış veya Yakın Dövüş
+          if (u.ranged && minDist < 32) {
+            u.mesh.rotation.y = Math.atan2(nearest.x - u.x, nearest.z - u.z);
+            if (u.cooldown <= 0) {
+              u.cooldown = 2.2 + Math.random();
+              const dx = (nearest.x - u.x) / minDist;
+              const dz = (nearest.z - u.z) / minDist;
+              this.spawnArrow(u.team, u.x, 1.6, u.z, dx, dz, u.atk);
+            }
+          } else if (minDist < 2.6) {
+            // Yakın Dövüş Vuruşu
+            if (u.cooldown <= 0) {
+              u.cooldown = 1.1 + Math.random() * 0.4;
+              let dmg = Math.max(5, u.atk - nearest.def * 0.45);
+              if (nearest.isPlayer && this.playerBlocking) dmg *= 0.25;
+              this.damageUnit(nearest, dmg, false);
+              if (Math.random() < 0.2) AudioEngine.playSwordClash();
+            }
+          } else if (shouldAdvance) {
+            const dx = moveTargetX - u.x;
+            const dz = moveTargetZ - u.z;
+            const d = Math.hypot(dx, dz) || 1;
+            u.x += (dx / d) * u.speed * dt;
+            u.z += (dz / d) * u.speed * dt;
+            u.mesh.position.set(u.x, 0, u.z);
+            u.mesh.rotation.y = Math.atan2(dx, dz);
+          }
+        }
+
+        this.updateBattleHUD(alliesAlive, enemiesAlive);
+
+        // Savaş Bitiş Kontrolü
+        if (enemiesAlive === 0) {
+          this.endBattle(true);
+        } else if (alliesAlive === 0 || this.playerUnit.hp <= 0) {
+          this.endBattle(false);
+        }
+      },
+
+      updateBattleHUD(allies = 1, enemies = 1) {
+        document.getElementById('bat-ally-count').innerText = allies;
+        document.getElementById('bat-enemy-count').innerText = enemies;
+        const pct = Math.round((allies / Math.max(1, allies + enemies)) * 100);
+        document.getElementById('bat-balance-bar').style.width = pct + '%';
+
+        if (this.playerUnit) {
+          const hpPct = Math.max(0, Math.round((this.playerUnit.hp / this.playerUnit.maxHp) * 100));
+          document.getElementById('bat-hp-bar').style.width = hpPct + '%';
+          document.getElementById('bat-hp-text').innerText = `${Math.ceil(this.playerUnit.hp)}/${this.playerUnit.maxHp}`;
+          document.getElementById('bat-kills').innerText = this.playerKills;
+        }
+      },
+
+      retreatBattle() {
+        this.endBattle(false, true);
+      },
+
+      endBattle(victory, retreated = false) {
+        if (Engine3D.mode !== 'BATTLE') return;
+        Engine3D.mode = 'POSTBATTLE';
+        document.getElementById('battle-hud').classList.add('hidden');
+
+        // Kayıpları hesapla
+        const deadAllies = this.units.filter(u => u.team === 'ally' && !u.isPlayer && u.hp <= 0).length;
+        const healFactor = GameState.player.companions.includes('comp_2') ? 0.5 : 0.75;
+        let actualLost = Math.floor(deadAllies * healFactor);
+
+        // Ordudan kayıpları düş
+        for (const key of Object.keys(GameState.player.troops)) {
+          while (actualLost > 0 && GameState.player.troops[key] > 0) {
+            GameState.player.troops[key]--;
+            actualLost--;
+          }
+        }
+
+        const pbTitle = document.getElementById('pb-title');
+        const pbDesc = document.getElementById('pb-desc');
+        const pbStats = document.getElementById('pb-stats');
+
+        if (victory) {
+          AudioEngine.playWarHorn();
+          const goldLoot = (this.isSiege ? 1200 : 320) + this.playerKills * 25;
+          const renownGain = this.isSiege ? 35 : 12;
+          const prisonersGain = 2 + Math.floor(Math.random() * 5);
+
+          GameState.player.gold += goldLoot;
+          GameState.player.renown += renownGain;
+          GameState.player.prisoners += prisonersGain;
+          GameState.player.food += 6;
+          GameState.player.skills.melee += 2;
+          GameState.player.skills.tactics += 2;
+
+          // Görev İlerlemesi
+          if (GameState.player.activeQuest) {
+            GameState.player.activeQuest.progress += 1;
+            if (GameState.player.activeQuest.progress >= GameState.player.activeQuest.goal) {
+              GameState.player.gold += GameState.player.activeQuest.rewardGold;
+              GameState.player.renown += GameState.player.activeQuest.rewardRenown;
+              UI.addLog(`🎉 Ana Görev Tamamlandı! +${GameState.player.activeQuest.rewardGold} Dinar!`);
+              GameState.player.activeQuest.goal += 3;
+            }
+          }
+
+          if (this.targetAiPartyId) {
+            GameState.aiParties = GameState.aiParties.filter(a => a.id !== this.targetAiPartyId);
+          }
+          if (this.isSiege && this.targetSettlementId) {
+            const s = GameState.settlements.find(x => x.id === this.targetSettlementId);
+            if (s) {
+              s.kingdomId = 'player';
+              s.garrison = 45;
+              UI.addLog(`🏰 ${s.name} fethedildi ve sancağın surlara çekildi!`);
+            }
+          }
+
+          pbTitle.innerText = this.isSiege ? '🏰 KALE FETHEDİLDİ!' : '⚔️ ZAFER!';
+          pbTitle.className = 'text-3xl font-black text-amber-400';
+          pbDesc.innerText = this.isSiege ? 'Düşman garnizonu düştü, yerleşke artık senin hükmünde!' : 'Düşman ordusu savaş meydanından silindi.';
+          pbStats.innerHTML = `
+            <div>• Şahsi Öldürme (Leş): <strong class="text-amber-300">${this.playerKills} Düşman</strong></div>
+            <div>• Savaş Ganimeti: <strong class="text-amber-400">+${goldLoot} Dinar</strong></div>
+            <div>• Kazanılan Nam: <strong class="text-purple-300">+${renownGain} Nam</strong></div>
+            <div>• Alınan Esirler: <strong class="text-sky-300">+${prisonersGain} Esir</strong></div>
+            <div>• Kalıcı Kayıplar: <strong class="text-red-400">${Math.floor(deadAllies * healFactor)} Asker</strong></div>
+          `;
+        } else {
+          pbTitle.innerText = retreated ? '🏳️ GERİ ÇEKİLDİN' : '💀 YENİLGİ';
+          pbTitle.className = 'text-3xl font-black text-red-500';
+          pbDesc.innerText = retreated ? 'Ordunu daha büyük bir yıkımdan kurtardın.' : 'Savaş meydanında ağır yaralandın ve esir düşmekten son anda kurtuldun.';
+          const lostGold = Math.min(GameState.player.gold, 150);
+          GameState.player.gold -= lostGold;
+          GameState.player.morale = Math.max(15, GameState.player.morale - 15);
+          pbStats.innerHTML = `
+            <div>• Şahsi Öldürme: <strong>${this.playerKills}</strong></div>
+            <div>• Kaybedilen Altın: <strong class="text-red-400">-${lostGold} Dinar</strong></div>
+            <div>• Moral Kaybı: <strong class="text-red-400">-15 Moral</strong></div>
+          `;
+        }
+
+        UI.toggleModal('postbattle-modal', true);
+      },
+
+      finishBattle() {
+        UI.toggleModal('postbattle-modal', false);
+        document.getElementById('world-hud').classList.remove('hidden');
+        WorldMap.enter();
+      }
+    };
+
+    /* ============================================================================
+       8. ARAYÜZ YÖNETİCİSİ (UI MODALLAR, KARAKTER, ORDU, DİPLOMASİ, KRALLIK)
+       ============================================================================ */
+    const UI = {
+      creatorState: { weapon: 'sword', origin: 'peasant' },
+
+      toast(msg) {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = 'toast-anim medieval-panel px-4 py-2 text-xs md:text-sm font-semibold text-amber-200 shadow-xl text-center';
+        el.innerText = msg;
+        container.appendChild(el);
+        setTimeout(() => el.remove(), 3200);
+      },
+
+      addLog(text) {
+        const log = document.getElementById('world-log');
+        if (!log) return;
+        const item = document.createElement('div');
+        item.innerText = text;
+        log.prepend(item);
+        if (log.children.length > 25) log.lastChild.remove();
+      },
+
+      toggleModal(id, show) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (show) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+
+        if (id === 'management-modal') {
+          WorldMap.isPausedByModal = show;
+        }
+      },
+
+      openCharCreator() {
+        AudioEngine.playClick();
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('char-creator').classList.remove('hidden');
+        this.updateCreatorSummary();
+      },
+
+      backToMenu() {
+        AudioEngine.playClick();
+        document.getElementById('char-creator').classList.add('hidden');
+        document.getElementById('world-hud').classList.add('hidden');
+        document.getElementById('battle-hud').classList.add('hidden');
+        document.getElementById('main-menu').classList.remove('hidden');
+        SaveSystem.checkSaveBadge();
+        Engine3D.setupMenuBackdrop();
+      },
+
+      selectCreatorOption(type, val) {
+        AudioEngine.playClick();
+        this.creatorState[type] = val;
+        if (type === 'weapon') {
+          document.querySelectorAll('.cc-opt-weapon').forEach(b => {
+            b.classList.toggle('medieval-btn-gold', b.dataset.val === val);
+          });
+        } else {
+          document.querySelectorAll('.cc-opt-origin').forEach(b => {
+            const active = b.dataset.val === val;
+            b.className = active
+              ? 'cc-opt-origin cursor-pointer p-3 rounded-lg border border-amber-500 bg-amber-950/40 transition'
+              : 'cc-opt-origin cursor-pointer p-3 rounded-lg border border-stone-700 bg-stone-900/60 hover:border-amber-700 transition';
+          });
+        }
+        this.updateCreatorSummary();
+      },
+
+      updateCreatorSummary() {
+        const wNames = { sword: 'Kılıç & Kalkan (Yüksek Savunma)', axe: 'Çift Elli Balta (Yıkıcı Hasar)', bow: 'Savaş Yayı (Menzilli Avcı)' };
+        const oNames = {
+          peasant: 'Köylü Başlangıcı: 350 Dinar, 6 Acemi Köylü, Yüksek Halk İlişkisi',
+          merchant: 'Tüccar Başlangıcı: 1200 Dinar, 5 Kervan Muhafızı, Ticaret Ustalığı',
+          soldier: 'Asker Başlangıcı: 550 Dinar, 10 Eğitimli Asker, Yüksek Taktik',
+          noble: 'Soylu Başlangıcı: 900 Dinar, 9 Seçkin Birlik, 50 Nam & Savaş Atı',
+          nomad: 'Göçebe Başlangıcı: 500 Dinar, 7 Atlı Birlik, +15% Harita Hızı'
+        };
+        document.getElementById('cc-summary').innerHTML = `
+          <div>• <strong>Silah:</strong> ${wNames[this.creatorState.weapon]}</div>
+          <div>• <strong>Geçmiş:</strong> ${oNames[this.creatorState.origin]}</div>
+        `;
+      },
+
+      updateWorldHUD() {
+        if (!GameState) return;
+        const p = GameState.player;
+        document.getElementById('hud-player-name').innerText = p.name;
+        document.getElementById('hud-banner-dot').style.backgroundColor = p.color;
+        document.getElementById('hud-gold').innerText = p.gold;
+        document.getElementById('hud-party').innerText = `${Game.getTotalTroops()}/${30 + p.renown}`;
+        document.getElementById('hud-food').innerText = p.food;
+        document.getElementById('hud-morale').innerText = p.morale;
+        document.getElementById('hud-renown').innerText = p.renown;
+
+        const seasons = ['Bahar', 'Yaz', 'Sonbahar', 'Kış'];
+        const season = seasons[Math.floor((GameState.day / 15) % 4)];
+        document.getElementById('hud-date').innerText = `Gün ${GameState.day} • ${season}`;
+        document.getElementById('hud-weather').innerText = GameState.weather;
+
+        const kBadge = document.getElementById('hud-kingdom-badge');
+        if (p.isKing && p.customKingdom) {
+          kBadge.innerText = `👑 ${p.customKingdom.name}`;
+        } else if (p.kingdomId) {
+          const k = GameState.kingdoms.find(x => x.id === p.kingdomId);
+          kBadge.innerText = `🛡️ ${k ? k.name : 'Vasallık'}`;
+        } else {
+          kBadge.innerText = 'Bağımsız Klan';
+        }
+
+        if (p.activeQuest) {
+          document.getElementById('hud-quest-text').innerText = `${p.activeQuest.desc} (${p.activeQuest.progress}/${p.activeQuest.goal})`;
+        }
+      },
+
+      openManagementTab(tab) {
+        AudioEngine.playClick();
+        this.toggleModal('management-modal', true);
+
+        document.querySelectorAll('.mgmt-tab-btn').forEach(b => b.classList.remove('medieval-btn-gold'));
+        const activeBtn = document.getElementById('tab-btn-' + tab);
+        if (activeBtn) activeBtn.classList.add('medieval-btn-gold');
+
+        const body = document.getElementById('mgmt-body');
+        const p = GameState.player;
+
+        if (tab === 'character') {
+          body.innerHTML = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div class="p-4 rounded bg-stone-900/90 border border-amber-800/50 space-y-2">
+                <h3 class="text-lg font-bold text-amber-300">${p.name} (${p.gender})</h3>
+                <p class="text-xs text-stone-400">Ünvan: ${p.isKing ? 'Hükümdar / İmparator' : (p.kingdomId ? 'Krallık Lordu' : 'Paralı Asker Lideri')}</p>
+                <div class="grid grid-cols-2 gap-2 pt-2 text-xs">
+                  <div class="p-2 bg-stone-950 rounded">💰 Altın: <strong class="text-amber-400">${p.gold}</strong></div>
+                  <div class="p-2 bg-stone-950 rounded">👑 Nam: <strong class="text-purple-300">${p.renown}</strong></div>
+                  <div class="p-2 bg-stone-950 rounded">⛓️ Esirler: <strong class="text-sky-300">${p.prisoners}</strong></div>
+                  <div class="p-2 bg-stone-950 rounded">🤝 Yoldaşlar: <strong class="text-emerald-300">${p.companions.length}/4</strong></div>
+                </div>
+                ${p.prisoners > 0 ? `
+                  <button onclick="GameState.player.gold += GameState.player.prisoners * 35; GameState.player.prisoners = 0; UI.toast('Esirler fidye karşılığı satıldı!'); UI.openManagementTab('character'); UI.updateWorldHUD();" class="medieval-btn medieval-btn-gold w-full py-2 rounded text-xs mt-2">
+                    💰 Tüm Esirleri Fidye Karşılığı Sat (+${p.prisoners * 35} Dinar)
+                  </button>
+                ` : ''}
+              </div>
+
+              <div class="p-4 rounded bg-stone-900/90 border border-amber-800/50 space-y-2 text-xs">
+                <h3 class="text-lg font-bold text-amber-300 mb-2">Beceriler & Nitelikler</h3>
+                ${Object.entries(p.skills).map(([sk, val]) => `
+                  <div>
+                    <div class="flex justify-between capitalize mb-1"><span>${sk === 'melee' ? 'Yakın Dövüş' : sk === 'archery' ? 'Okçuluk' : sk === 'tactics' ? 'Savaş Taktiği' : sk === 'trade' ? 'Ticaret' : 'Liderlik'}</span><strong>${val}</strong></div>
+                    <div class="w-full h-2 bg-stone-950 rounded overflow-hidden"><div class="bg-amber-500 h-full" style="width: ${Math.min(100, val)}%"></div></div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        } else if (tab === 'army') {
+          let html = `
+            <div class="flex flex-wrap justify-between items-center mb-4 text-xs bg-stone-950 p-3 rounded border border-stone-800">
+              <span>Toplam Birlik: <strong class="text-amber-300">${Game.getTotalTroops()} Asker</strong></span>
+              <span>Günlük Maaş Gideri: <strong class="text-red-400">-${Game.getDailyWage()} Dinar/gün</strong></span>
+              <span>Ordu Morali: <strong class="text-emerald-400">${p.morale}/100</strong></span>
+            </div>
+            <div class="space-y-2.5">
+          `;
+          for (const [k, count] of Object.entries(p.troops)) {
+            if (count <= 0) continue;
+            const tr = TROOP_TYPES[k];
+            const nextTr = tr.next ? TROOP_TYPES[tr.next] : null;
+            const upCost = nextTr ? Math.round(nextTr.cost * 0.65) : 0;
+            html += `
+              <div class="p-3 rounded bg-stone-900 border border-stone-700 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-bold text-amber-200">${tr.name}</span>
+                  <span class="ml-2 px-2 py-0.5 text-xs rounded bg-amber-950 text-amber-300 font-bold">x${count}</span>
+                  <div class="text-xs text-stone-400">Can: ${tr.hp} • Saldırı: ${tr.atk} • Zırh: ${tr.def} • Maaş: ${tr.wage * count} Dinar/gün</div>
+                </div>
+                ${nextTr ? `
+                  <button onclick="Game.upgradeTroop('${k}')" ${p.gold < upCost ? 'disabled' : ''} class="medieval-btn medieval-btn-gold px-3 py-1.5 rounded text-xs">
+                    ⬆️ Terfi Et: ${nextTr.name} (${upCost} Dinar)
+                  </button>
+                ` : '<span class="text-xs text-emerald-400 font-semibold">★ En Üst Rütbe</span>'}
+              </div>
+            `;
+          }
+          html += `</div>`;
+          body.innerHTML = html;
+        } else if (tab === 'inventory') {
+          let html = `<p class="text-xs text-stone-400 mb-3">Kervan yükü ve ticaret malların. Şehir pazarlarında satarak kar elde edebilirsin.</p><div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+          TRADE_GOODS.forEach(g => {
+            const qty = p.inventory[g.id] || 0;
+            html += `
+              <div class="p-3 rounded bg-stone-900 border border-stone-800 flex justify-between items-center text-xs">
+                <span>${g.name}</span>
+                <span class="font-bold text-amber-300">${qty} Adet</span>
+              </div>
+            `;
+          });
+          html += `</div>`;
+          body.innerHTML = html;
+        } else if (tab === 'diplomacy') {
+          let html = `<p class="text-xs text-stone-300 mb-3">Mirbaçya kıtasındaki 8 büyük krallığın siyasi durumu ve diplomatik seçenekler.</p><div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
+          GameState.kingdoms.forEach(k => {
+            const fiefs = GameState.settlements.filter(s => s.kingdomId === k.id).length;
+            const atWar = pIsAtWarWith(k.id);
+            const isVassal = p.kingdomId === k.id;
+            html += `
+              <div class="p-3.5 rounded bg-stone-900 border border-stone-700 space-y-2">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-sm" style="color:${k.color}">${k.name}</span>
+                  <span class="text-xs px-2 py-0.5 rounded bg-stone-800">${fiefs} Toprak</span>
+                </div>
+                <div class="text-xs text-stone-400">Hükümdar: ${k.ruler} • Kültür: ${k.culture}</div>
+                <div class="text-xs text-stone-300">Savaşta Olduğu Devletler: ${k.wars.length > 0 ? k.wars.join(', ') : 'Barış İçinde'}</div>
+                <div class="flex gap-2 pt-1">
+                  ${!p.isKing && !isVassal ? `
+                    <button onclick="GameState.player.kingdomId='${k.id}'; UI.toast('${k.name} hizmetine paralı lord olarak katıldın!'); UI.openManagementTab('diplomacy'); UI.updateWorldHUD();" class="medieval-btn px-2.5 py-1 rounded text-xs">
+                      🤝 Lord Olarak Katıl
+                    </button>
+                  ` : ''}
+                  ${p.isKing ? `
+                    <button onclick="UI.toggleKingdomWar('${k.id}')" class="medieval-btn ${atWar ? 'medieval-btn-gold' : 'medieval-btn-crimson'} px-2.5 py-1 rounded text-xs">
+                      ${atWar ? '🕊️ Barış Anlaşması Yap (400 Dinar)' : '⚔️ Savaş İlan Et'}
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          });
+          html += `</div>`;
+          body.innerHTML = html;
+        } else if (tab === 'kingdom') {
+          const ownedFiefs = GameState.settlements.filter(s => s.kingdomId === 'player');
+          if (!p.isKing) {
+            body.innerHTML = `
+              <div class="max-w-lg mx-auto p-5 rounded bg-stone-900/90 border border-amber-700/60 space-y-4 text-center">
+                <h3 class="text-2xl font-bold text-amber-400">👑 Kendi Krallığını Kur</h3>
+                <p class="text-xs text-stone-300 leading-relaxed">
+                  Mirbaçya'da bağımsız bir hükümdar olmak için <strong>en az 60 Nam</strong> kazanmalı veya bir kaleyi kuşatıp fethetmelisin.
+                </p>
+                <div class="text-xs bg-stone-950 p-3 rounded">
+                  Mevcut Nam: <strong class="text-purple-300">${p.renown} / 60</strong> • Sahip Olunan Toprak: <strong class="text-amber-300">${ownedFiefs.length}</strong>
+                </div>
+                <input id="new-kingdom-name" type="text" value="Yeni Mirbaç İmparatorluğu" class="w-full p-2.5 rounded bg-stone-950 border border-amber-700 text-center text-amber-200 text-sm" />
+                <button onclick="Game.foundOwnKingdom()" class="medieval-btn medieval-btn-gold w-full py-3 rounded-lg text-sm font-bold">
+                  🚩 Bağımsızlığını ve Krallığını İlan Et
+                </button>
+              </div>
+            `;
+          } else {
+            body.innerHTML = `
+              <div class="space-y-4">
+                <div class="p-4 rounded bg-stone-900 border border-amber-600/60 flex flex-wrap justify-between items-center gap-3">
+                  <div>
+                    <h3 class="text-xl font-bold text-amber-400">👑 ${p.customKingdom.name}</h3>
+                    <p class="text-xs text-stone-300">Hükümdar: ${p.name} • Toplam Toprak: ${ownedFiefs.length} Yerleşke</p>
+                  </div>
+                  <div class="flex items-center gap-2 text-xs">
+                    <span>Vergi Politikası:</span>
+                    <select onchange="GameState.player.taxRate = this.value; UI.toast('Vergi politikası güncellendi.');" class="p-1.5 rounded bg-stone-950 border border-amber-700">
+                      <option ${p.taxRate === 'Düşük' ? 'selected' : ''}>Düşük</option>
+                      <option ${p.taxRate === 'Orta' ? 'selected' : ''}>Orta</option>
+                      <option ${p.taxRate === 'Yüksek' ? 'selected' : ''}>Yüksek</option>
+                    </select>
+                  </div>
+                </div>
+
+                <h4 class="font-bold text-amber-300 text-sm">Fethedilen Şehirler ve Kaleler</h4>
+                ${ownedFiefs.length === 0 ? '<p class="text-xs text-stone-400">Henüz bir kale veya şehir fethetmedin. Haritada düşman kalelerine saldırıp kuşatma başlatabilirsin!</p>' : `
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    ${ownedFiefs.map(f => `
+                      <div class="p-3 rounded bg-stone-900 border border-stone-700 flex justify-between items-center text-xs">
+                        <div>
+                          <div class="font-bold text-amber-200">${f.name}</div>
+                          <div class="text-stone-400">Refah: ${f.prosperity} • Garnizon: ${f.garrison} Asker</div>
+                        </div>
+                        <button onclick="Game.reinforceGarrison('${f.id}'); UI.openManagementTab('kingdom');" class="medieval-btn px-2.5 py-1.5 rounded">+10 Garnizon (150 Dinar)</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                `}
+              </div>
+            `;
+          }
+        }
+      },
+
+      toggleKingdomWar(targetKId) {
+        const ck = GameState.player.customKingdom;
+        if (!ck) return;
+        if (ck.wars.includes(targetKId)) {
+          if (GameState.player.gold < 400) { UI.toast('Barış için 400 Dinar tazminat gerekli.'); return; }
+          GameState.player.gold -= 400;
+          ck.wars = ck.wars.filter(id => id !== targetKId);
+          UI.toast('🕊️ Barış anlaşması imzalandı.');
+        } else {
+          ck.wars.push(targetKId);
+          UI.toast('⚔️ Savaş ilan edildi!');
+        }
+        this.openManagementTab('diplomacy');
+      }
+    };
+
+    // Klavye Kısayolları (Dünya Haritası)
+    window.addEventListener('keydown', (e) => {
+      if (Engine3D.mode === 'WORLD') {
+        if (e.code === 'KeyK') UI.openManagementTab('character');
+        if (e.code === 'KeyP') UI.openManagementTab('army');
+        if (e.code === 'KeyI') UI.openManagementTab('inventory');
+        if (e.code === 'Space') {
+          e.preventDefault();
+          WorldMap.setTimeScale(WorldMap.timeScale === 0 ? 1 : 0);
+        }
+      }
+    });
+
+    // Sayfa Yüklendiğinde 3D Motoru ve Kayıt Kontrolünü Başlat
+    window.onload = () => {
+      SaveSystem.checkSaveBadge();
+      Engine3D.init();
+    };
+  </script>
+</body>
+</html>
+```
